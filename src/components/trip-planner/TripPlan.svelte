@@ -670,7 +670,7 @@
 	{#if sharedWaypoints.length}
 		<div class="mt-2 space-y-1 rounded-md border border-gray-300 p-2 dark:border-gray-600">
 			<div class="text-xs font-medium">{$t('trip-planner.waypoints')}</div>
-			{#each sharedWaypoints as waypoint, i}
+			{#each sharedWaypoints as waypoint, i (waypoint)}
 				<div class="flex items-center justify-between gap-2 text-sm">
 					<span>{i + 1}. {formatCoord(waypoint)}</span>
 					<button
