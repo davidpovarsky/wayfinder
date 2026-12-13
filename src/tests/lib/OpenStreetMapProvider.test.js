@@ -457,7 +457,9 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).toHaveBeenCalledWith({ existing: true });
 		expect(provider.L.maplibreGL).toHaveBeenCalledWith({
-			style: 'https://tiles.openfreemap.org/styles/fiord'
+			style: 'https://tiles.openfreemap.org/styles/fiord',
+			interactive: true,
+			dragRotate: false
 		});
 		expect(provider.currentStyleUrl).toBe('https://tiles.openfreemap.org/styles/fiord');
 	});

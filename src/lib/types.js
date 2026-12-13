@@ -75,6 +75,8 @@
  * @property {number | null} [lat]
  * @property {number | null} [lon]
  * @property {string | null} [name]
+ * @property {string | null} [stopId] - Verified unique stop identifier, when supplied by MOT
+ * @property {string | null} [stopCode] - Public stop code, when supplied by MOT
  */
 
 /**

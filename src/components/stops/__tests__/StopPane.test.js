@@ -452,7 +452,7 @@ describe('StopPane', () => {
 		});
 
 		// Change stop by re-rendering with new props
-		const newStop = { ...mockStopData, id: '1_75404' };
+		const newStop = { ...mockStopData, id: '1_75404', code: '75404' };
 		rerender({ stop: newStop });
 
 		// Should call fetch with new stop ID
@@ -462,6 +462,34 @@ describe('StopPane', () => {
 				expect.any(Object)
 			);
 		});
+	});
+
+	test('ignores a previous stop response whose body resolves after switching stops', async () => {
+		let finishOldBody;
+		const oldBody = new Promise((resolve) => {
+			finishOldBody = resolve;
+		});
+		const oldJson = vi.fn(() => oldBody);
+		const newResponse = {
+			...mockArrivalsAndDeparturesResponse,
+			data: {
+				...mockArrivalsAndDeparturesResponse.data,
+				entry: { ...mockArrivalsAndDeparturesResponse.data.entry, stopId: '1_75404' }
+			}
+		};
+		global.fetch.mockResolvedValueOnce({ ok: true, json: oldJson });
+		global.fetch.mockResolvedValue({ ok: true, json: async () => newResponse });
+		const { rerender } = render(StopPane, { props: defaultProps });
+		await waitFor(() => expect(oldJson).toHaveBeenCalledOnce());
+		const newStop = { ...mockStopData, id: '1_75404', code: '75404', name: 'Stop B' };
+		await rerender({ stop: newStop });
+		await waitFor(() => expect(screen.getByText('Stop #75404')).toBeInTheDocument());
+		finishOldBody(mockEmptyArrivalsAndDeparturesResponse);
+		// Allow the obsolete body to finish without updating the selected stop.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(screen.getByText('Stop B')).toBeInTheDocument();
+		expect(screen.queryByText(/No arrivals found in the next/)).not.toBeInTheDocument();
+		expect(global.fetch).toHaveBeenCalledTimes(2);
 	});
 
 	test('handles accordion selection change', async () => {
@@ -1173,7 +1201,7 @@ describe('StopPane', () => {
 		});
 
 		// Switch to Stop B
-		const newStop = { ...mockStopData, id: '1_75404', name: 'Stop B' };
+		const newStop = { ...mockStopData, id: '1_75404', code: '75404', name: 'Stop B' };
 		await rerender({ stop: newStop });
 
 		// Previous stop info from Stop A must be cleared
@@ -1222,10 +1250,16 @@ describe('StopPane', () => {
 		global.fetch.mockResolvedValue({
 			ok: true,
 			status: 200,
-			json: async () => mockArrivalsAndDeparturesResponse
+			json: async () => ({
+				...mockArrivalsAndDeparturesResponse,
+				data: {
+					...mockArrivalsAndDeparturesResponse.data,
+					entry: { ...mockArrivalsAndDeparturesResponse.data.entry, stopId: '1_75404' }
+				}
+			})
 		});
 
-		const newStop = { ...mockStopData, id: '1_75404' };
+		const newStop = { ...mockStopData, id: '1_75404', code: '75404' };
 		await rerender({ stop: newStop });
 
 		await waitFor(() => {
