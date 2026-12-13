@@ -42,41 +42,44 @@
 	let toRequestId = 0;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
-    let fromReverseRequestId = 0;
-    let toReverseRequestId = 0;
-    let reverseMounted = true;
+	let fromReverseRequestId = 0;
+	let toReverseRequestId = 0;
+	let reverseMounted = true;
 
-    // A separate epoch for each field rejects late replies after edit,
-    // replace, swap, clearing the field or unmount.
-    async function resolveCoordinateLabel(coords, isFrom) {
-        const epoch = isFrom ? ++fromReverseRequestId : ++toReverseRequestId;
-        const query = new URLSearchParams({ lat: String(coords.lat), lng: String(coords.lng) });
-        let label = null;
-        try {
-            const response = await fetch('/api/oba/reverse-geocode?' + query);
-            if (response.ok) {
-                const body = await response.json();
-                label = typeof body.location?.name === 'string' ? body.location.name.trim() : null;
-            }
-        } catch {
-            // A network error leaves the precisely selected coordinates intact.
-        }
-        if (!reverseMounted) return;
-        if (epoch !== (isFrom ? fromReverseRequestId : toReverseRequestId)) return;
-        const selected = isFrom ? selectedFrom : selectedTo;
-        if (selected?.lat !== coords.lat || selected?.lng !== coords.lng) return;
-        const fallback = env.PUBLIC_OBA_REGION_NAME === 'ישראל' ? 'מיקום במפה' : null;
-        if (!label && !fallback) return;
-        if (isFrom) fromPlace = label || fallback;
-        else toPlace = label || fallback;
-    }
+	// A separate epoch for each field rejects late replies after edit,
+	// replace, swap, clearing the field or unmount.
+	async function resolveCoordinateLabel(coords, isFrom) {
+		const epoch = isFrom ? ++fromReverseRequestId : ++toReverseRequestId;
+		const query = new URLSearchParams({ lat: String(coords.lat), lng: String(coords.lng) });
+		let label = null;
+		try {
+			const response = await fetch('/api/oba/reverse-geocode?' + query);
+			if (response.ok) {
+				const body = await response.json();
+				label = typeof body.location?.name === 'string' ? body.location.name.trim() : null;
+			}
+		} catch {
+			// A network error leaves the precisely selected coordinates intact.
+		}
+		if (!reverseMounted) return;
+		if (epoch !== (isFrom ? fromReverseRequestId : toReverseRequestId)) return;
+		const selected = isFrom ? selectedFrom : selectedTo;
+		if (selected?.lat !== coords.lat || selected?.lng !== coords.lng) return;
+		const fallback = env.PUBLIC_OBA_REGION_NAME === 'ישראל' ? 'מיקום במפה' : null;
+		if (!label && !fallback) return;
+		if (isFrom) fromPlace = label || fallback;
+		else toPlace = label || fallback;
+	}
 
-    function isRawCoordinateLabel(label, coords) {
-        if (!coords) return false;
-        const parsed = parseCoord(label);
-        return !!parsed && Math.abs(parsed.lat - coords.lat) < 0.00001
-            && Math.abs(parsed.lng - coords.lng) < 0.00001;
-    }
+	function isRawCoordinateLabel(label, coords) {
+		if (!coords) return false;
+		const parsed = parseCoord(label);
+		return (
+			!!parsed &&
+			Math.abs(parsed.lat - coords.lat) < 0.00001 &&
+			Math.abs(parsed.lng - coords.lng) < 0.00001
+		);
+	}
 
 	// Recent trips stay behind a compact control so the plan form doesn't grow
 	// a tall history list under From/To (see #577).
@@ -161,7 +164,8 @@
 	}
 
 	async function handleSearchInput(query, isFrom) {
-		if (isFrom) ++fromReverseRequestId; else ++toReverseRequestId;
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		// Retyping a field starts a new trip, so drop any prior results/empty-state
 		// (and the parent's hasPlanned flag) instead of letting "No itineraries
 		// found" linger under the form while the rider edits.
@@ -182,7 +186,8 @@
 	}
 
 	async function selectLocation(suggestion, isFrom) {
-		if (isFrom) ++fromReverseRequestId; else ++toReverseRequestId;
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
@@ -230,7 +235,8 @@
 	}
 
 	function clearInput(isFrom) {
-		if (isFrom) ++fromReverseRequestId; else ++toReverseRequestId;
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
 			fromPlace = '';
@@ -543,8 +549,10 @@
 		toPlace = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
-		if (isRawCoordinateLabel(trip.fromPlace, trip.fromCoords)) void resolveCoordinateLabel(trip.fromCoords, true);
-		if (isRawCoordinateLabel(trip.toPlace, trip.toCoords)) void resolveCoordinateLabel(trip.toCoords, false);
+		if (isRawCoordinateLabel(trip.fromPlace, trip.fromCoords))
+			void resolveCoordinateLabel(trip.fromCoords, true);
+		if (isRawCoordinateLabel(trip.toPlace, trip.toCoords))
+			void resolveCoordinateLabel(trip.toCoords, false);
 
 		// Auto-run the search
 		await planTrip();
