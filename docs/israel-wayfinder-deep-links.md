@@ -47,3 +47,15 @@ claim Comma supports that when it exposes text links only.
 
 Example (home -> Mir on Nov 8, 2026 at 09:30 Israel time):
 \`https://wayfinder-130-110-238-163.nip.io/?from=31.816586%2C35.202785&to=31.788564%2C35.224251&date=2026-11-08&time=09%3A30\`
+
+## Human-readable coordinate labels
+
+When names are missing from a shared link, Israel web clients ask the existing
+private MOT-backed service for an **approximate nearby verified bus-stop name**.
+The original coordinates remain the authoritative location for planning.
+The endpoint `/api/oba/reverse-geocode?lat=...&lng=...` is a shared web API
+surface for future native parity. Its source is the installed Israeli stop
+catalogue, not a street-address provider; results are marked approximate.
+When no verified stop is within 150 meters, the UI uses `מיקום במפה` instead
+of claiming a precise address. Failed or late responses must not change
+navigation coordinates, a newer text edit, or another selected destination.

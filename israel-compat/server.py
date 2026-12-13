@@ -441,6 +441,44 @@ def path_result(path, q):
     if path in ("/otp", "/otp/"):
         # Wayfinder probes this endpoint to select OTP 1.x-compatible REST.
         return 200, {"version": {"major": 1, "minor": 0}, "service": "israel-otp-compat"}
+    if path == "/geo/reverse":
+        # A verified nearby bus stop is an approximation, not a street address.
+        # Retain caller coordinates unchanged, and never fabricate an address.
+        try:
+            lat = float(q.get("lat", [""])[0])
+            lon = float(q.get("lng", [""])[0])
+        except (TypeError, ValueError, OverflowError):
+            return 400, {"error": "Invalid coordinates"}
+        if not (math.isfinite(lat) and math.isfinite(lon)
+                and 29 <= lat <= 34 and 34 <= lon <= 37):
+            return 400, {"error": "Coordinates outside Israel"}
+        candidates = query_stops(lat=lat, lon=lon, lat_span=0.01,
+                                 lon_span=0.01, limit=24)
+        nearest = None
+        for stop in candidates:
+            try:
+                slat, slon = float(stop["lat"]), float(stop["lon"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            h = (math.sin(math.radians(slat - lat) / 2) ** 2
+                 + math.cos(math.radians(lat)) * math.cos(math.radians(slat))
+                 * math.sin(math.radians(slon - lon) / 2) ** 2)
+            meters = 6371000 * 2 * math.asin(min(1.0, math.sqrt(max(0.0, h))))
+            if nearest is None or meters < nearest[0]:
+                nearest = (meters, stop)
+        if nearest is None or nearest[0] > 150:
+            return 200, {"location": None}
+        meters, stop = nearest
+        title = str(stop.get("name_he") or "").strip()
+        city = str(stop.get("city") or "").strip()
+        if not title:
+            return 200, {"location": None}
+        label = "ליד תחנת " + title
+        if city and city not in title:
+            label += ", " + city
+        return 200, {"location": {"name": label, "formatted_address": label,
+                                  "approximate": True, "source": "verified_stop_catalog",
+                                  "distanceMeters": round(meters)}}
     if path == "/geo/search":
         term=(q.get("query",[""])[0] or "").strip()[:120]
         if len(term)<2:
