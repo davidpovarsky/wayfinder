@@ -12,6 +12,7 @@
 		"test:coverage": "vitest run --coverage",
 		"test:ui": "vitest --ui",
 		"test:components": "vitest run src/components",
+		"test:israel-approach": "node --test src/lib/__tests__/boardingApproach.node.mjs",
 		"lint": "prettier --check . && eslint .",
 		"lint:prettier": "prettier --check .",
 		"lint:eslint": "eslint .",
