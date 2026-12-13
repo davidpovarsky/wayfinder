@@ -28,7 +28,7 @@ claim Comma supports that when it exposes text links only.
 
 ## More screens
 
-- Route (use *actual numeric MOT routeId*, not public line number):
+- Route (use _actual numeric MOT routeId_, not public line number):
   \`?route=33285\` -> bus line 31 (one specified direction)
 - Stop: \`/map/stops/mot%3Astop%3A5997\`
 - Map center: \`?lat=31.815188&lng=35.203022\`
@@ -47,3 +47,24 @@ claim Comma supports that when it exposes text links only.
 
 Example (home -> Mir on Nov 8, 2026 at 09:30 Israel time):
 \`https://wayfinder-130-110-238-163.nip.io/?from=31.816586%2C35.202785&to=31.788564%2C35.224251&date=2026-11-08&time=09%3A30\`
+
+## Human-readable coordinate labels
+
+When names are missing from a shared link, the private Israel adapter calls
+the installed shared TransitIL/Comma address engine (the same engine used by
+the existing authenticated address service). It does not duplicate the
+provider logic or copy the API credential into Wayfinder.
+
+The browser and native consumers can use
+`/api/oba/reverse-geocode?lat=...&lng=...`. It returns the verified address
+fields (street, house number when available, city, and display name) with
+`source: "israel_mot_address"`. Coordinates are never changed. A house
+number is shown only if returned by the provider. On missing or unavailable
+address data, the existing verified stop catalog may supply an explicitly
+approximate nearby-stop label within 150 m. Otherwise the UI displays
+`מיקום במפה`. The result distinguishes matched, no_match, and unavailable.
+The shared installation at /opt/transit-shared is an operational dependency
+on the production host; missing code or a provider error is not a no-match.
+Address lookups are bounded, cached by exact coordinates, and deduplicated.
+Failed or late replies must not change navigation coordinates or overwrite
+a newer user selection.
