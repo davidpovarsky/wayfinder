@@ -28,7 +28,7 @@ claim Comma supports that when it exposes text links only.
 
 ## More screens
 
-- Route (use *actual numeric MOT routeId*, not public line number):
+- Route (use _actual numeric MOT routeId_, not public line number):
   \`?route=33285\` -> bus line 31 (one specified direction)
 - Stop: \`/map/stops/mot%3Astop%3A5997\`
 - Map center: \`?lat=31.815188&lng=35.203022\`
@@ -50,12 +50,21 @@ Example (home -> Mir on Nov 8, 2026 at 09:30 Israel time):
 
 ## Human-readable coordinate labels
 
-When names are missing from a shared link, Israel web clients ask the existing
-private MOT-backed service for an **approximate nearby verified bus-stop name**.
-The original coordinates remain the authoritative location for planning.
-The endpoint `/api/oba/reverse-geocode?lat=...&lng=...` is a shared web API
-surface for future native parity. Its source is the installed Israeli stop
-catalogue, not a street-address provider; results are marked approximate.
-When no verified stop is within 150 meters, the UI uses `מיקום במפה` instead
-of claiming a precise address. Failed or late responses must not change
-navigation coordinates, a newer text edit, or another selected destination.
+When names are missing from a shared link, the private Israel adapter calls
+the installed shared TransitIL/Comma address engine (the same engine used by
+the existing authenticated address service). It does not duplicate the
+provider logic or copy the API credential into Wayfinder.
+
+The browser and native consumers can use
+`/api/oba/reverse-geocode?lat=...&lng=...`. It returns the verified address
+fields (street, house number when available, city, and display name) with
+`source: "israel_mot_address"`. Coordinates are never changed. A house
+number is shown only if returned by the provider. On missing or unavailable
+address data, the existing verified stop catalog may supply an explicitly
+approximate nearby-stop label within 150 m. Otherwise the UI displays
+`מיקום במפה`. The result distinguishes matched, no_match, and unavailable.
+The shared installation at /opt/transit-shared is an operational dependency
+on the production host; missing code or a provider error is not a no-match.
+Address lookups are bounded, cached by exact coordinates, and deduplicated.
+Failed or late replies must not change navigation coordinates or overwrite
+a newer user selection.
