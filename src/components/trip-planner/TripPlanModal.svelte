@@ -12,6 +12,7 @@
 	import { notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
 	import { panelFitPadding } from '$lib/mapFitPadding.js';
+	import { plannedBoardingApproach } from '$lib/boardingApproach.js';
 	import { calculateMidpoint } from '$lib/mathUtils.js';
 	import {
 		fetchAndUpdateVehiclesForRoutes,
@@ -154,6 +155,47 @@
 		};
 	}
 
+	// A thin, light-blue PLANNED approach line before the boarding stop.
+	// It is deliberately separate from live vehicle markers and never
+	// implies that a particular bus has reached any point on this line.
+	async function drawPlannedBusApproaches(legs: ItineraryLeg[], token: number) {
+		for (const leg of legs.slice(0, 6)) {
+			if (
+				leg.mode === 'WALK' ||
+				!/^mot:route:\d+$/.test(leg.routeId || '') ||
+				!leg.from?.stopId ||
+				!Number.isFinite(leg.from?.lat) ||
+				!Number.isFinite(leg.from?.lon)
+			) continue;
+			let line: Polyline | null = null;
+			try {
+				const response = await fetch(
+					'/api/oba/stops-for-route/' + encodeURIComponent(leg.routeId || ''),
+					{ signal: AbortSignal.timeout(8000) }
+				);
+				if (!response.ok || token !== drawToken) return;
+				const body = await response.json();
+				const encoded = plannedBoardingApproach(body?.data?.entry, leg);
+				if (!encoded) continue;
+				line = await mapProvider.createPolyline(encoded, {
+					color: '#88abd6',
+					weight: 4,
+					opacity: 0.8,
+					withArrow: false
+				});
+			} catch {
+				// No route geometry or connectivity means no invented approach.
+				continue;
+			}
+			// A later route/tab/map draw superseded this asynchronous request.
+			if (token !== drawToken) {
+				if (line) mapProvider.removePolyline(line);
+				return;
+			}
+			if (line) currPolylines.push(line);
+		}
+	}
+
 	// draw the current itinerary route based on the active itinerary tab
 	async function drawRoute() {
 		const token = ++drawToken;
@@ -238,6 +280,9 @@
 				mapProvider.flyTo(midpoint.lat, midpoint.lon, 13);
 			}
 		}
+		// Draw the separate optional approach *after* the principal route fit,
+		// avoiding zoom shifts that depend on the speed of the MOT lookup.
+		void drawPlannedBusApproaches(itineraries[activeTab].legs, token);
 	}
 
 	/**
