@@ -91,7 +91,10 @@
 		const legs = itineraries[activeTab]?.legs ?? [];
 		// Real MOT route IDs are only present for transit legs. Never infer a
 		// live bus's GPS from the route shape or walking leg geometry.
+		// Local request-scoped lookup tables are not observed by Svelte templates.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const byId = new Map<string, { id: string; type: number }>();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const colors = new Map<string, { line: string }>();
 		for (const leg of legs) {
 			if (leg.mode === 'WALK') continue;
