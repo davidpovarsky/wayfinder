@@ -5,6 +5,7 @@ import { tick } from 'svelte';
 import TripPlan from '../TripPlan.svelte';
 import * as navigation from '$app/navigation';
 import { tripOptions } from '$stores/tripOptionsStore';
+import { env } from '$env/dynamic/public';
 
 vi.mock('$app/environment', () => ({
 	browser: true,
@@ -448,6 +449,118 @@ describe('TripPlan shared URL round trip', () => {
 		await waitFor(() => expect(setItemSpy).toHaveBeenCalled());
 
 		setItemSpy.mockRestore();
+		unmount();
+	});
+});
+
+describe('Israel address-first coordinate links', () => {
+	const origin = { lat: 31.812345678, lng: 35.201234567 };
+	const destination = { lat: 31.792345678, lng: 35.221234567 };
+	let props;
+	let originalRegion;
+
+	beforeEach(() => {
+		originalRegion = env.PUBLIC_OBA_REGION_NAME;
+		env.PUBLIC_OBA_REGION_NAME = 'ישראל';
+		props = {
+			mapProvider: {
+				addPinMarker: vi.fn(() => ({})),
+				removePinMarker: vi.fn(),
+				clearAllPolylines: vi.fn()
+			},
+			handleTripPlan: vi.fn(),
+			clearTripItineraries: vi.fn()
+		};
+	});
+
+	afterEach(() => {
+		if (originalRegion === undefined) delete env.PUBLIC_OBA_REGION_NAME;
+		else env.PUBLIC_OBA_REGION_NAME = originalRegion;
+		tripOptions.resetSession();
+		vi.clearAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	function response(body) {
+		return { ok: true, json: async () => body };
+	}
+
+	it('resolves both shared-link labels and plans and shares the exact points', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input) => {
+				const url = new URL(input, 'https://example.org');
+				if (url.pathname === '/api/oba/reverse-geocode') {
+					return response({
+						location: {
+							name:
+								Number(url.searchParams.get('lat')) === origin.lat
+									? 'רחוב לדוגמה 12, ירושלים'
+									: 'רחוב אחר 5, ירושלים'
+						}
+					});
+				}
+				return response({ plan: { itineraries: [{ id: 'itin-1' }] } });
+			})
+		);
+		const { container, unmount } = render(TripPlan, { props });
+		window.dispatchEvent(
+			new CustomEvent('loadSharedTrip', {
+				detail: {
+					selectedFrom: origin,
+					selectedTo: destination,
+					fromPlace: origin.lat + ',' + origin.lng,
+					toPlace: destination.lat + ',' + destination.lng
+				}
+			})
+		);
+		await waitFor(() => {
+			expect(container.querySelector('#from-location-input').value).toBe('רחוב לדוגמה 12, ירושלים');
+			expect(container.querySelector('#to-location-input').value).toBe('רחוב אחר 5, ירושלים');
+			expect(props.handleTripPlan).toHaveBeenCalled();
+		});
+		const calls = global.fetch.mock.calls.map(([input]) => new URL(input, 'https://example.org'));
+		const plan = calls.find((url) => url.pathname === '/api/otp/plan');
+		expect(plan.searchParams.get('fromPlace')).toBe(origin.lat + ',' + origin.lng);
+		expect(plan.searchParams.get('toPlace')).toBe(destination.lat + ',' + destination.lng);
+		expect(props.mapProvider.addPinMarker).toHaveBeenCalledWith(origin, expect.any(String));
+		expect(props.mapProvider.addPinMarker).toHaveBeenCalledWith(destination, expect.any(String));
+		const shared = navigation.replaceState.mock.calls.at(-1)[0];
+		expect(shared.searchParams.get('from')).toBe(origin.lat + ',' + origin.lng);
+		expect(shared.searchParams.get('to')).toBe(destination.lat + ',' + destination.lng);
+		unmount();
+	});
+
+	it('ignores a late address from a previous map selection', async () => {
+		let finishOld;
+		const oldResult = new Promise((resolve) => {
+			finishOld = resolve;
+		});
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockImplementationOnce(() => oldResult)
+				.mockResolvedValue(response({ location: { name: 'הכתובת החדשה' } }))
+		);
+		const { container, unmount } = render(TripPlan, { props });
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', {
+				detail: { type: 'from', ...origin }
+			})
+		);
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', {
+				detail: { type: 'from', ...destination }
+			})
+		);
+		await waitFor(() =>
+			expect(container.querySelector('#from-location-input').value).toBe('הכתובת החדשה')
+		);
+		finishOld(response({ location: { name: 'הכתובת הישנה' } }));
+		await tick();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(container.querySelector('#from-location-input').value).toBe('הכתובת החדשה');
 		unmount();
 	});
 });

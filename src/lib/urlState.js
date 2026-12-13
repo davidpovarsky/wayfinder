@@ -18,13 +18,14 @@ const COORD_PRECISION = 5;
  * Rounds a coordinate pair and renders it as a compact "lat,lng" string.
  *
  * @param {{ lat: number, lng: number } | null | undefined} coords
+ * @param {boolean} [preservePrecision] - Keep the exact input numbers for Israel journeys.
  * @returns {string | null} The "lat,lng" string, or null if coords are invalid
  */
-export function formatCoord(coords) {
+export function formatCoord(coords, preservePrecision = false) {
 	if (!coords) return null;
 	const { lat, lng } = coords;
 	if (!isValidLat(lat) || !isValidLng(lng)) return null;
-	return `${round(lat)},${round(lng)}`;
+	return preservePrecision ? `${lat},${lng}` : `${round(lat)},${round(lng)}`;
 }
 
 /**
@@ -149,12 +150,12 @@ export function parseTripParams(searchParams) {
  * either coordinate is invalid so a broken link is never produced.
  *
  * @param {URL} url - URL whose searchParams will be mutated
- * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string }} trip
+ * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string, preserveCoordinates?: boolean }} trip
  * @returns {URL} The same url, for chaining
  */
 export function applyTripParams(url, trip) {
-	const from = formatCoord(trip?.selectedFrom);
-	const to = formatCoord(trip?.selectedTo);
+	const from = formatCoord(trip?.selectedFrom, trip?.preserveCoordinates === true);
+	const to = formatCoord(trip?.selectedTo, trip?.preserveCoordinates === true);
 
 	if (!from || !to) return url;
 

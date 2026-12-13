@@ -21,7 +21,7 @@
 	import RecentTripsList from './RecentTripsList.svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { applyTripParams, clearTripUrl, parseCoord } from '$lib/urlState';
+	import { applyTripParams, clearTripUrl, formatCoord, parseCoord } from '$lib/urlState';
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -317,6 +317,12 @@
 
 		try {
 			const request = createRequestFromTripOptions(from, to, $tripOptions);
+			// Keep the original MOT planning point instead of rounding Israel
+			// coordinates through the legacy four-decimal OTP serializer.
+			if (env.PUBLIC_OBA_REGION_NAME === 'ישראל') {
+				request.fromPlace = formatCoord(from, true);
+				request.toPlace = formatCoord(to, true);
+			}
 			const params = buildOTPParams(request);
 
 			const url = `/api/otp/plan?${params}`;
@@ -351,6 +357,7 @@
 				selectedTo,
 				fromPlace,
 				toPlace,
+				preserveCoordinates: env.PUBLIC_OBA_REGION_NAME === 'ישראל',
 				departureType: $tripOptions.departureType,
 				departureDate: $tripOptions.departureDate,
 				departureTime: $tripOptions.departureTime

@@ -213,6 +213,25 @@ describe('applyTripParams', () => {
 		});
 	});
 
+	it('preserves exact Israel trip coordinates when requested', () => {
+		const url = new URL('https://example.com/');
+		const from = { lat: 31.812345678, lng: 35.201234567 };
+		const to = { lat: 31.792345678, lng: 35.221234567 };
+		applyTripParams(url, {
+			selectedFrom: from,
+			selectedTo: to,
+			fromPlace: 'A',
+			toPlace: 'B',
+			preserveCoordinates: true
+		});
+		expect(parseTripParams(url.searchParams)).toEqual({
+			selectedFrom: from,
+			selectedTo: to,
+			fromPlace: 'A',
+			toPlace: 'B'
+		});
+	});
+
 	it('does not write anything when coordinates are invalid', () => {
 		const url = new URL('https://example.com/');
 		applyTripParams(url, { selectedFrom: null, selectedTo: { lat: 32.8, lng: -117.2 } });
