@@ -105,9 +105,9 @@
 		selectedVehicleRoutes = [...byId.keys()];
 		if (!selectedVehicleRoutes.length) return;
 		const generation = vehicleRequestGeneration;
-		const session = await fetchAndUpdateVehiclesForRoutes(
-			[...byId.values()], mapProvider, { colorsByRouteId: colors }
-		);
+		const session = await fetchAndUpdateVehiclesForRoutes([...byId.values()], mapProvider, {
+			colorsByRouteId: colors
+		});
 		if (generation !== vehicleRequestGeneration) {
 			clearInterval(session.intervalId);
 			removeVehicleMarkersForRoutes([...byId.keys()], mapProvider);
@@ -137,6 +137,7 @@
 
 	let currPolylines: Polyline[] = [];
 	let drawToken = 0;
+	let hasPlannedApproach = $state(false);
 
 	// Build per-leg polyline style based on mode and route color
 	function getLegPolylineStyle(leg: ItineraryLeg) {
@@ -169,15 +170,18 @@
 				!leg.from?.stopId ||
 				!Number.isFinite(leg.from?.lat) ||
 				!Number.isFinite(leg.from?.lon)
-			) continue;
+			)
+				continue;
 			let line: Polyline | null = null;
 			try {
 				const response = await fetch(
 					'/api/oba/stops-for-route/' + encodeURIComponent(leg.routeId || ''),
 					{ signal: AbortSignal.timeout(8000) }
 				);
-				if (!response.ok || token !== drawToken) return;
+				if (token !== drawToken) return;
+				if (!response.ok) continue;
 				const body = await response.json();
+				if (token !== drawToken) return;
 				const encoded = plannedBoardingApproach(body?.data?.entry, leg);
 				if (!encoded) continue;
 				line = await mapProvider.createPolyline(encoded, {
@@ -195,13 +199,17 @@
 				if (line) mapProvider.removePolyline(line);
 				return;
 			}
-			if (line) currPolylines.push(line);
+			if (line) {
+				currPolylines.push(line);
+				hasPlannedApproach = true;
+			}
 		}
 	}
 
 	// draw the current itinerary route based on the active itinerary tab
 	async function drawRoute() {
 		const token = ++drawToken;
+		hasPlannedApproach = false;
 
 		if (currPolylines.length > 0) {
 			currPolylines.forEach((polyline) => {
@@ -317,9 +325,10 @@
 	 * The mobile plan sheet stays mounted when results are dismissed, so destroy-time
 	 * cleanup alone cannot stop this draw.
 	 */
-    function cancelRouteDraw() {
+	function cancelRouteDraw() {
 		stopLiveVehicles();
 		drawToken++;
+		hasPlannedApproach = false;
 		// Only the ArcGIS provider keeps view padding that needs resetting.
 		mapProvider.resetPadding?.();
 		// Partial-shape warnings auto-dismiss, but clear ours immediately on close
@@ -336,7 +345,7 @@
 
 		if (itineraries?.length > 0) {
 			prevItinerariesRef = itineraries;
-            activeTab = 0;
+			activeTab = 0;
 			drawRoute();
 			void showLiveVehicles();
 			return;
@@ -377,7 +386,9 @@
 					type="button"
 					onclick={toggleJourneyMap}
 					class="inline-flex items-center gap-1 rounded-lg border border-brand-accent/40 bg-brand-accent/10 px-2.5 py-1.5 text-xs font-semibold text-brand-accent hover:bg-brand-accent/20 md:hidden"
-					aria-label={snap === 'peek' ? $t('trip-planner.show_details') : $t('trip-planner.show_map')}
+					aria-label={snap === 'peek'
+						? $t('trip-planner.show_details')
+						: $t('trip-planner.show_map')}
 				>
 					{#if snap === 'peek'}
 						<List class="h-4 w-4" />
@@ -398,6 +409,12 @@
 				<span class="sr-only">{$t('sheet.close')}</span>
 			</button>
 		</div>
+		{#if hasPlannedApproach}
+			<div class="mt-1 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+				<span aria-hidden="true" class="h-1 w-6 shrink-0 rounded-full bg-[#88abd6]"></span>
+				{$t('trip-planner.planned_boarding_approach')}
+			</div>
+		{/if}
 	{/snippet}
 
 	{#if showForm && handleTripPlan && clearTripItineraries}

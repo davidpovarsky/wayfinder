@@ -343,7 +343,10 @@
 
 	// Manual refresh for the toolbar button: fetch now and restart the poll timer.
 	export function refresh() {
-		if (stop?.id) resetDataFetchInterval(stop.id, { allowAutoExtend: true, preserveWindow: true });
+		if (stop?.id) {
+			loadingMore = false;
+			resetDataFetchInterval(stop.id, { allowAutoExtend: true, preserveWindow: true });
+		}
 	}
 
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
