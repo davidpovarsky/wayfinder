@@ -47,3 +47,13 @@ claim Comma supports that when it exposes text links only.
 
 Example (home -> Mir on Nov 8, 2026 at 09:30 Israel time):
 \`https://wayfinder-130-110-238-163.nip.io/?from=31.816586%2C35.202785&to=31.788564%2C35.224251&date=2026-11-08&time=09%3A30\`
+
+## Comma API parity (plan and compare)
+Use the API's returned wayfinder_url verbatim. Its date/time are Israel-local.
+- Repeat via=latitude,longitude in visit order (up to three intermediate points).
+- max_results=1..5 limits the itinerary list.
+- rank_by=arrival_time|duration|transfers|walking sorts alternatives.
+- Multi-stop journeys are computed as connected segments with actual departure
+  and arrival times. One feasible itinerary is returned, not a global optimum.
+  A missing segment returns no complete itinerary, never a fabricated route.
+- No authorization tokens or other credentials belong in a shared URL.

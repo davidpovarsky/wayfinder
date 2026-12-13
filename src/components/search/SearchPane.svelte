@@ -445,7 +445,7 @@
 			await tick();
 			if (trip) {
 				window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: trip }));
-			} else if (!emptyPlannerLink) {
+			} else if (hasTripParams(searchParams)) {
 				window.dispatchEvent(new CustomEvent('invalidSharedTrip'));
 			}
 		} catch (error) {

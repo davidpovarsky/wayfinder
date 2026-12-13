@@ -7,6 +7,15 @@
 		"miles": "miles"
 	},
 	"trip-planner": {
+		"waypoints": "Ordered waypoints",
+		"remove_waypoint": "Remove waypoint",
+		"waypoints_notice": "Connected segments are planned in order; one continuous itinerary is returned.",
+		"result_limit": "Up to {count} itineraries",
+		"rank_arrival_time": "Rank by arrival",
+		"rank_duration": "Rank by duration",
+		"rank_transfers": "Rank by transfers",
+		"rank_walking": "Rank by walking",
+
 		"arrive": "Arrive",
 		"depart": "Depart",
 		"today": "Today",

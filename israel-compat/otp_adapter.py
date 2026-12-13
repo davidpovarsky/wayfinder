@@ -146,8 +146,12 @@ def request_payload(q):
             t=datetime.strptime(raw_date+" "+raw_time,"%m-%d-%Y %I:%M %p")
             t=t.replace(tzinfo=tz)
         else:t=datetime.now(tz)
-    except Exception:
-        t=datetime.now(tz)
+    except ValueError as exc:
+        raise ValueError("Invalid journey date/time") from exc
+    if "_segment_at" in q:
+        value=datetime.fromisoformat(q["_segment_at"][0])
+        if value.utcoffset() is None:raise ValueError("Invalid segment time")
+        t=value.astimezone(tz)
     # The MOT backend requires BOTH optional time keys and route.stop explicitly
     # present as JSON null, matching the working iOS GetRoutesRequestDTO.
     # The MOT planner also expects Jerusalem wall time WITHOUT a UTC offset.
@@ -169,3 +173,65 @@ def request_payload(q):
           "returnedRouteOptions":{"language":"he",
                                   "isFutureSearch":t.timestamp()>=datetime.now(tz).timestamp()-60}}
     return origin,destination,body
+
+
+def plan_with_waypoints(q, fetch, decode_polyline, encode_polyline):
+    """Bounded, ordered waypoint planning using actual MOT segment responses."""
+    q=dict(q)
+    q.pop("_segment_at",None)
+    via=q.pop("via",[])
+    if len(via)>3:raise ValueError("At most three waypoints")
+    for v in via:parse_coord(v)
+    rank=q.pop("rank_by",[None])[0]
+    if rank is not None and rank not in ("arrival_time","duration","transfers","walking"):
+        raise ValueError("Invalid rank_by")
+    limit=q.pop("max_results",[None])[0]
+    if limit is not None and str(limit) not in ("1","2","3","4","5"):
+        raise ValueError("Invalid max_results")
+    def direct(params):
+        o,d,body=request_payload(params)
+        raw=fetch(body)
+        if not isinstance(raw,list):raise ValueError("Invalid MOT itinerary list")
+        return map_response(raw,o,d,decode_polyline,encode_polyline)
+    if not via:
+        result=direct(q)
+        items=result["plan"]["itineraries"]
+        if rank:
+            field={"arrival_time":"endTime","duration":"duration","transfers":"transfers","walking":"walkDistance"}[rank]
+            items.sort(key=lambda item:item[field])
+        if limit is not None:result["plan"]["itineraries"]=items[:int(limit)]
+        return result
+    origin,destination,body=request_payload(q)
+    arriving=q.get("arriveBy",["false"])[0]=="true"
+    from zoneinfo import ZoneInfo
+    zone=ZoneInfo("Asia/Jerusalem")
+    key="arrivalTime" if arriving else "departureTime"
+    boundary=int(datetime.fromisoformat(body["route"]["options"][key]).replace(tzinfo=zone).timestamp()*1000)
+    points=[q["fromPlace"][0],*via,q["toPlace"][0]]
+    segments=list(zip(points,points[1:]))
+    if arriving:segments.reverse()
+    selected=[]
+    for a,b in segments:
+        req={**q,"fromPlace":[a],"toPlace":[b],
+             "_segment_at":[datetime.fromtimestamp(boundary/1000,timezone.utc).isoformat()]}
+        response=direct(req)
+        candidates=[i for i in response["plan"]["itineraries"]
+                    if (i["endTime"]<=boundary if arriving else i["startTime"]>=boundary)]
+        if not candidates:
+            return {"requestParameters":{},"plan":{"date":0,"from":place({},origin),"to":place({},destination),"itineraries":[]},
+                    "warnings":["No complete itinerary satisfies every ordered waypoint."]}
+        item=max(candidates,key=lambda i:i["startTime"]) if arriving else min(candidates,key=lambda i:i["endTime"])
+        selected.append(item)
+        boundary=item["startTime"] if arriving else item["endTime"]
+    if arriving:selected.reverse()
+    legs=[leg for i in selected for leg in i["legs"]]
+    start,end=selected[0]["startTime"],selected[-1]["endTime"]
+    duration=(end-start)//1000
+    walk=sum(i["walkTime"] for i in selected)
+    transit=sum(i["transitTime"] for i in selected)
+    itinerary={"duration":duration,"startTime":start,"endTime":end,"walkTime":walk,"transitTime":transit,
+               "waitingTime":max(0,duration-walk-transit),"walkDistance":sum(i["walkDistance"] for i in selected),
+               "transfers":max(0,sum(l["transitLeg"] for l in legs)-1),"walkLimitExceeded":any(i["walkLimitExceeded"] for i in selected),
+               "elevationLost":0,"elevationGained":0,"legs":legs}
+    return {"requestParameters":{},"plan":{"date":start,"from":place({},origin),"to":place({},destination),"itineraries":[itinerary]},
+            "warnings":["Ordered waypoints are planned as connected segments; one feasible itinerary is returned."]}

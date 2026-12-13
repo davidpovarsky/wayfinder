@@ -7,6 +7,15 @@
     "miles": "miles"
   },
   "trip-planner": {
+    "waypoints": "נקודות ביניים לפי הסדר",
+    "remove_waypoint": "הסרת נקודת ביניים",
+    "waypoints_notice": "המסלול מחושב כמקטעים מחוברים; מוצג מסלול רציף אחד.",
+    "result_limit": "עד {count} מסלולים",
+    "rank_arrival_time": "מיון לפי הגעה",
+    "rank_duration": "מיון לפי משך",
+    "rank_transfers": "מיון לפי החלפות",
+    "rank_walking": "מיון לפי הליכה",
+
     "arrive": "הגעה",
     "depart": "יציאה",
     "today": "היום",

@@ -132,6 +132,16 @@ export function parseTripParams(searchParams) {
 	const schedule = parseTripScheduleParams(searchParams);
 	if (schedule === null) return null;
 
+	// Repeated via parameters preserve the requested stop order. Reject
+	// malformed values rather than silently planning a shorter journey.
+	const rawVia = searchParams.getAll('via');
+	const waypoints = rawVia.map(parseCoord);
+	if (rawVia.length > 3 || waypoints.some((p) => !p)) return null;
+	const rawMax = searchParams.get('max_results');
+	const maxResults = rawMax === null ? undefined : Number(rawMax);
+	if (rawMax !== null && (!/^[1-5]$/.test(rawMax) || searchParams.getAll('max_results').length !== 1)) return null;
+	const rankBy = searchParams.get('rank_by');
+	if (rankBy !== null && (!['arrival_time', 'duration', 'transfers', 'walking'].includes(rankBy) || searchParams.getAll('rank_by').length !== 1)) return null;
 	const fromName = searchParams.get('fromName');
 	const toName = searchParams.get('toName');
 
@@ -140,7 +150,10 @@ export function parseTripParams(searchParams) {
 		selectedTo,
 		fromPlace: fromName || formatCoord(selectedFrom),
 		toPlace: toName || formatCoord(selectedTo),
-		...(schedule || {})
+		...(schedule || {}),
+		...(waypoints.length ? { waypoints } : {}),
+		...(maxResults !== undefined ? { maxResults } : {}),
+		...(rankBy !== null ? { rankBy } : {})
 	};
 }
 
@@ -173,6 +186,15 @@ export function applyTripParams(url, trip) {
 		url.searchParams.delete('toName');
 	}
 
+	for (const key of ['via', 'max_results', 'rank_by']) url.searchParams.delete(key);
+	for (const point of trip.waypoints || []) {
+		const value = formatCoord(point);
+		if (value) url.searchParams.append('via', value);
+	}
+	if (Number.isInteger(trip.maxResults) && trip.maxResults >= 1 && trip.maxResults <= 5)
+		url.searchParams.set('max_results', String(trip.maxResults));
+	if (['arrival_time', 'duration', 'transfers', 'walking'].includes(trip.rankBy))
+		url.searchParams.set('rank_by', trip.rankBy);
 	// Avoid stale timestamps when sharing "leave now" or replanning after a
 	// previous scheduled journey. Only keep a fully valid schedule.
 	for (const name of ['date', 'time', 'departAt', 'arriveBy']) url.searchParams.delete(name);
@@ -204,7 +226,8 @@ export function removeTripParams(url) {
 	url.searchParams.delete('from');
 	url.searchParams.delete('to');
 	url.searchParams.delete('fromName');
-	url.searchParams.delete('toName');
+		url.searchParams.delete('toName');
+	for (const name of ['via', 'max_results', 'rank_by']) url.searchParams.delete(name);
 	for (const name of ['date', 'time', 'departAt', 'arriveBy']) url.searchParams.delete(name);
 	return url;
 }
