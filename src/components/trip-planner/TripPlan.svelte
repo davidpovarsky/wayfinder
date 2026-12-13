@@ -21,7 +21,7 @@
 	import RecentTripsList from './RecentTripsList.svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { applyTripParams, clearTripUrl } from '$lib/urlState';
+	import { applyTripParams, clearTripUrl, formatCoord, parseCoord } from '$lib/urlState';
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -42,6 +42,45 @@
 	let toRequestId = 0;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
+	let fromReverseRequestId = 0;
+	let toReverseRequestId = 0;
+	let reverseMounted = true;
+
+	// A separate epoch for each field rejects late replies after edit,
+	// replace, swap, clearing the field or unmount.
+	async function resolveCoordinateLabel(coords, isFrom) {
+		const epoch = isFrom ? ++fromReverseRequestId : ++toReverseRequestId;
+		const query = new URLSearchParams({ lat: String(coords.lat), lng: String(coords.lng) });
+		let label = null;
+		try {
+			const response = await fetch('/api/oba/reverse-geocode?' + query);
+			if (response.ok) {
+				const body = await response.json();
+				label = typeof body.location?.name === 'string' ? body.location.name.trim() : null;
+			}
+		} catch {
+			// A network error leaves the precisely selected coordinates intact.
+		}
+		if (!reverseMounted) return;
+		if (epoch !== (isFrom ? fromReverseRequestId : toReverseRequestId)) return;
+		const selected = isFrom ? selectedFrom : selectedTo;
+		if (selected?.lat !== coords.lat || selected?.lng !== coords.lng) return;
+		const fallback = env.PUBLIC_OBA_REGION_NAME === 'ישראל' ? 'מיקום במפה' : null;
+		if (!label && !fallback) return;
+		if (isFrom) fromPlace = label || fallback;
+		else toPlace = label || fallback;
+	}
+
+	function isRawCoordinateLabel(label, coords) {
+		if (!coords) return false;
+		const parsed = parseCoord(label);
+		return (
+			!!parsed &&
+			Math.abs(parsed.lat - coords.lat) < 0.00001 &&
+			Math.abs(parsed.lng - coords.lng) < 0.00001
+		);
+	}
+
 	// Recent trips stay behind a compact control so the plan form doesn't grow
 	// a tall history list under From/To (see #577).
 	let showRecentTrips = $state(false);
@@ -125,6 +164,8 @@
 	}
 
 	async function handleSearchInput(query, isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		// Retyping a field starts a new trip, so drop any prior results/empty-state
 		// (and the parent's hasPlanned flag) instead of letting "No itineraries
 		// found" linger under the form while the rider edits.
@@ -145,6 +186,8 @@
 	}
 
 	async function selectLocation(suggestion, isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
@@ -192,6 +235,8 @@
 	}
 
 	function clearInput(isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
 			fromPlace = '';
@@ -228,6 +273,8 @@
 	}
 
 	function swapLocations() {
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		const result = swapTripLocations({
 			fromPlace,
 			toPlace,
@@ -245,6 +292,11 @@
 		selectedTo = result.selectedTo;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
+		// A swap may interrupt an in-flight reverse lookup. Re-resolve only
+		// coordinates still displayed as raw numbers in their new field.
+		if (isRawCoordinateLabel(fromPlace, selectedFrom))
+			void resolveCoordinateLabel(selectedFrom, true);
+		if (isRawCoordinateLabel(toPlace, selectedTo)) void resolveCoordinateLabel(selectedTo, false);
 	}
 
 	// Always resolves to an OTP-response-shaped object ({ plan } or { error }),
@@ -265,6 +317,12 @@
 
 		try {
 			const request = createRequestFromTripOptions(from, to, $tripOptions);
+			// Keep the original MOT planning point instead of rounding Israel
+			// coordinates through the legacy four-decimal OTP serializer.
+			if (env.PUBLIC_OBA_REGION_NAME === 'ישראל') {
+				request.fromPlace = formatCoord(from, true);
+				request.toPlace = formatCoord(to, true);
+			}
 			const params = buildOTPParams(request);
 
 			const url = `/api/otp/plan?${params}`;
@@ -299,6 +357,7 @@
 				selectedTo,
 				fromPlace,
 				toPlace,
+				preserveCoordinates: env.PUBLIC_OBA_REGION_NAME === 'ישראל',
 				departureType: $tripOptions.departureType,
 				departureDate: $tripOptions.departureDate,
 				departureTime: $tripOptions.departureTime
@@ -372,6 +431,8 @@
 		const { type, lat, lng } = e.detail;
 		const coords = { lat, lng };
 		const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+		if (type === 'from') ++fromReverseRequestId;
+		if (type === 'to') ++toReverseRequestId;
 
 		clearTripItineraries();
 
@@ -383,6 +444,7 @@
 			fromPlace = label;
 			fromResults = [];
 			fromMarker = mapProvider.addPinMarker(coords, $t('trip-planner.from'));
+			void resolveCoordinateLabel(coords, true);
 		} else if (type === 'to') {
 			if (toMarker) {
 				mapProvider.removePinMarker(toMarker);
@@ -391,6 +453,7 @@
 			toPlace = label;
 			toResults = [];
 			toMarker = mapProvider.addPinMarker(coords, $t('trip-planner.to'));
+			void resolveCoordinateLabel(coords, false);
 		}
 	}
 
@@ -419,6 +482,10 @@
 			toPlace = tp;
 			selectedFrom = from;
 			selectedTo = to;
+			++fromReverseRequestId;
+			++toReverseRequestId;
+			if (isRawCoordinateLabel(fp, from)) void resolveCoordinateLabel(from, true);
+			if (isRawCoordinateLabel(tp, to)) void resolveCoordinateLabel(to, false);
 			fromResults = [];
 			toResults = [];
 			await planTrip();
@@ -458,6 +525,9 @@
 	});
 
 	onDestroy(() => {
+		reverseMounted = false;
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });
@@ -484,11 +554,17 @@
 	});
 
 	async function handleRecentTripSelect(trip) {
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		showRecentTrips = false;
 		fromPlace = trip.fromPlace;
 		toPlace = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
+		if (isRawCoordinateLabel(trip.fromPlace, trip.fromCoords))
+			void resolveCoordinateLabel(trip.fromCoords, true);
+		if (isRawCoordinateLabel(trip.toPlace, trip.toCoords))
+			void resolveCoordinateLabel(trip.toCoords, false);
 
 		// Auto-run the search
 		await planTrip();
