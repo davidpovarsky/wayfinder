@@ -40,7 +40,12 @@ function styleUrl(name) {
 		// Mapbox vector style JSON references mapbox:// URLs that MapLibre cannot
 		// resolve directly. Render the quiet Mapbox Light style as Leaflet tiles.
 		const style = name === DARK_STYLE ? 'dark-v11' : 'light-v11';
-		return 'https://api.mapbox.com/styles/v1/mapbox/' + style + '/tiles/512/{z}/{x}/{y}?access_token=' + encodeURIComponent(env.PUBLIC_MAPBOX_TOKEN);
+		return (
+			'https://api.mapbox.com/styles/v1/mapbox/' +
+			style +
+			'/tiles/512/{z}/{x}/{y}?access_token=' +
+			encodeURIComponent(env.PUBLIC_MAPBOX_TOKEN)
+		);
 	}
 	return 'https://tiles.openfreemap.org/styles/' + name;
 }
@@ -152,7 +157,10 @@ export default class OpenStreetMapProvider {
 	createBaseMapLayer(url) {
 		if (hasMapboxToken()) {
 			return this.L.tileLayer(url, {
-				tileSize: 512, zoomOffset: -1, maxZoom: 21, maxNativeZoom: 19,
+				tileSize: 512,
+				zoomOffset: -1,
+				maxZoom: 21,
+				maxNativeZoom: 19,
 				attribution: '&copy; Mapbox &copy; OpenStreetMap'
 			});
 		}

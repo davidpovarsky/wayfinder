@@ -296,8 +296,7 @@
 		// coordinates still displayed as raw numbers in their new field.
 		if (isRawCoordinateLabel(fromPlace, selectedFrom))
 			void resolveCoordinateLabel(selectedFrom, true);
-		if (isRawCoordinateLabel(toPlace, selectedTo))
-			void resolveCoordinateLabel(selectedTo, false);
+		if (isRawCoordinateLabel(toPlace, selectedTo)) void resolveCoordinateLabel(selectedTo, false);
 	}
 
 	// Always resolves to an OTP-response-shaped object ({ plan } or { error }),

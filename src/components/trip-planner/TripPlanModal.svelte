@@ -105,9 +105,9 @@
 		selectedVehicleRoutes = [...byId.keys()];
 		if (!selectedVehicleRoutes.length) return;
 		const generation = vehicleRequestGeneration;
-		const session = await fetchAndUpdateVehiclesForRoutes(
-			[...byId.values()], mapProvider, { colorsByRouteId: colors }
-		);
+		const session = await fetchAndUpdateVehiclesForRoutes([...byId.values()], mapProvider, {
+			colorsByRouteId: colors
+		});
 		if (generation !== vehicleRequestGeneration) {
 			clearInterval(session.intervalId);
 			removeVehicleMarkersForRoutes([...byId.keys()], mapProvider);
@@ -169,7 +169,8 @@
 				!leg.from?.stopId ||
 				!Number.isFinite(leg.from?.lat) ||
 				!Number.isFinite(leg.from?.lon)
-			) continue;
+			)
+				continue;
 			let line: Polyline | null = null;
 			try {
 				const response = await fetch(
@@ -317,7 +318,7 @@
 	 * The mobile plan sheet stays mounted when results are dismissed, so destroy-time
 	 * cleanup alone cannot stop this draw.
 	 */
-    function cancelRouteDraw() {
+	function cancelRouteDraw() {
 		stopLiveVehicles();
 		drawToken++;
 		// Only the ArcGIS provider keeps view padding that needs resetting.
@@ -336,7 +337,7 @@
 
 		if (itineraries?.length > 0) {
 			prevItinerariesRef = itineraries;
-            activeTab = 0;
+			activeTab = 0;
 			drawRoute();
 			void showLiveVehicles();
 			return;
@@ -377,7 +378,9 @@
 					type="button"
 					onclick={toggleJourneyMap}
 					class="inline-flex items-center gap-1 rounded-lg border border-brand-accent/40 bg-brand-accent/10 px-2.5 py-1.5 text-xs font-semibold text-brand-accent hover:bg-brand-accent/20 md:hidden"
-					aria-label={snap === 'peek' ? $t('trip-planner.show_details') : $t('trip-planner.show_map')}
+					aria-label={snap === 'peek'
+						? $t('trip-planner.show_details')
+						: $t('trip-planner.show_map')}
 				>
 					{#if snap === 'peek'}
 						<List class="h-4 w-4" />

@@ -56,12 +56,14 @@
 
 	let transportModes = $derived(getTransportModes(itinerary?.legs));
 	// Route numbers distinguish similar-duration bus alternatives at a glance.
-	let routeNumbers = $derived(
-		[...new Set((itinerary?.legs || [])
-			.filter((leg) => leg.mode !== 'WALK')
-			.map((leg) => leg.routeShortName)
-			.filter(Boolean))]
-	);
+	let routeNumbers = $derived([
+		...new Set(
+			(itinerary?.legs || [])
+				.filter((leg) => leg.mode !== 'WALK')
+				.map((leg) => leg.routeShortName)
+				.filter(Boolean)
+		)
+	]);
 	let durationMinutes = $derived(itinerary ? Math.round(itinerary.duration / 60) : 0);
 </script>
 
