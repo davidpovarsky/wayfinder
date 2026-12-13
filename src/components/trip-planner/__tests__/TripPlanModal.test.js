@@ -5,6 +5,7 @@ import { get } from 'svelte/store';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '$stores/notificationStore';
 import TripPlanModal from '../TripPlanModal.svelte';
+import { encodeRoutePolyline } from '$lib/boardingApproach.js';
 
 vi.mock('$app/environment', () => ({
 	browser: true,
@@ -554,6 +555,82 @@ describe('TripPlanModal showForm embedding', () => {
 		// to its content — h-full would center it past the visible body.
 		expect(message.closest('div').className).not.toContain('h-full');
 
+		unmount();
+	});
+});
+
+describe('planned Israel bus approach legend', () => {
+	const points = [
+		{ lat: 31.815, lon: 35.199 },
+		{ lat: 31.814, lon: 35.1995 },
+		{ lat: 31.813, lon: 35.2 },
+		{ lat: 31.812, lon: 35.2005 }
+	];
+	const routeId = 'mot:route:33285';
+	const route = {
+		routeId,
+		stopIds: ['mot:stop:5997:33', 'mot:stop:5998:34', 'mot:stop:5999:35'],
+		polylines: [{ points: encodeRoutePolyline(points) }]
+	};
+	const leg = makeLeg({
+		routeId,
+		from: { name: 'Boarding stop', stopId: 'mot:stop:5998', lat: 31.813, lon: 35.2 },
+		to: { name: 'Alighting stop', lat: 31.812, lon: 35.2005 }
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	function mockProvider(entry) {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url) => ({
+				ok: true,
+				json: async () =>
+					String(url).includes('stops-for-route')
+						? { data: { entry } }
+						: { data: { references: { trips: [], routes: [], stops: [] }, list: [] } }
+			}))
+		);
+	}
+
+	it('draws a separate planned prefix, labels it as not live and clears it with results', async () => {
+		mockProvider(route);
+		const mapProvider = makeMapProvider();
+		const { rerender, unmount } = render(TripPlanModal, {
+			props: { mapProvider, itineraries: [makeItinerary([leg])], closePane: vi.fn() }
+		});
+		await vi.waitFor(() =>
+			expect(screen.getByText('trip-planner.planned_boarding_approach')).toBeInTheDocument()
+		);
+		expect(mapProvider.createPolyline).toHaveBeenCalledWith(
+			encodeRoutePolyline(points.slice(0, 3)),
+			expect.objectContaining({ color: '#88abd6', weight: 4, withArrow: false })
+		);
+		expect(mapProvider.fitToPolylines).toHaveBeenCalledTimes(1);
+		await rerender({ itineraries: [] });
+		await vi.waitFor(() =>
+			expect(screen.queryByText('trip-planner.planned_boarding_approach')).not.toBeInTheDocument()
+		);
+		expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'line-2' });
+		unmount();
+	});
+
+	it('does not display a planned-route legend when no valid approach exists', async () => {
+		mockProvider({ ...route, polylines: [] });
+		const mapProvider = makeMapProvider();
+		const { unmount } = render(TripPlanModal, {
+			props: { mapProvider, itineraries: [makeItinerary([leg])], closePane: vi.fn() }
+		});
+		await vi.waitFor(() =>
+			expect(global.fetch.mock.calls.some(([url]) => String(url).includes('stops-for-route'))).toBe(
+				true
+			)
+		);
+		await tick();
+		expect(screen.queryByText('trip-planner.planned_boarding_approach')).not.toBeInTheDocument();
+		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1);
 		unmount();
 	});
 });

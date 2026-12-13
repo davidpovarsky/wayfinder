@@ -137,6 +137,7 @@
 
 	let currPolylines: Polyline[] = [];
 	let drawToken = 0;
+	let hasPlannedApproach = $state(false);
 
 	// Build per-leg polyline style based on mode and route color
 	function getLegPolylineStyle(leg: ItineraryLeg) {
@@ -177,8 +178,10 @@
 					'/api/oba/stops-for-route/' + encodeURIComponent(leg.routeId || ''),
 					{ signal: AbortSignal.timeout(8000) }
 				);
-				if (!response.ok || token !== drawToken) return;
+				if (token !== drawToken) return;
+				if (!response.ok) continue;
 				const body = await response.json();
+				if (token !== drawToken) return;
 				const encoded = plannedBoardingApproach(body?.data?.entry, leg);
 				if (!encoded) continue;
 				line = await mapProvider.createPolyline(encoded, {
@@ -196,13 +199,17 @@
 				if (line) mapProvider.removePolyline(line);
 				return;
 			}
-			if (line) currPolylines.push(line);
+			if (line) {
+				currPolylines.push(line);
+				hasPlannedApproach = true;
+			}
 		}
 	}
 
 	// draw the current itinerary route based on the active itinerary tab
 	async function drawRoute() {
 		const token = ++drawToken;
+		hasPlannedApproach = false;
 
 		if (currPolylines.length > 0) {
 			currPolylines.forEach((polyline) => {
@@ -321,6 +328,7 @@
 	function cancelRouteDraw() {
 		stopLiveVehicles();
 		drawToken++;
+		hasPlannedApproach = false;
 		// Only the ArcGIS provider keeps view padding that needs resetting.
 		mapProvider.resetPadding?.();
 		// Partial-shape warnings auto-dismiss, but clear ours immediately on close
@@ -401,6 +409,12 @@
 				<span class="sr-only">{$t('sheet.close')}</span>
 			</button>
 		</div>
+		{#if hasPlannedApproach}
+			<div class="mt-1 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+				<span aria-hidden="true" class="h-1 w-6 shrink-0 rounded-full bg-[#88abd6]"></span>
+				{$t('trip-planner.planned_boarding_approach')}
+			</div>
+		{/if}
 	{/snippet}
 
 	{#if showForm && handleTripPlan && clearTripItineraries}
