@@ -68,3 +68,15 @@ on the production host; missing code or a provider error is not a no-match.
 Address lookups are bounded, cached by exact coordinates, and deduplicated.
 Failed or late replies must not change navigation coordinates or overwrite
 a newer user selection.
+
+## Comma API parity (plan and compare)
+
+Use the API's returned wayfinder_url verbatim. Its date/time are Israel-local.
+
+- Repeat via=latitude,longitude in visit order (up to three intermediate points).
+- max_results=1..5 limits the itinerary list.
+- rank_by=arrival_time|duration|transfers|walking sorts alternatives.
+- Multi-stop journeys are computed as connected segments with actual departure
+  and arrival times. One feasible itinerary is returned, not a global optimum.
+  A missing segment returns no complete itinerary, never a fabricated route.
+- No authorization tokens or other credentials belong in a shared URL.

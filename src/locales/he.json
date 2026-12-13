@@ -66,7 +66,15 @@
 		"invalid_shared_link": "קישור המסלול אינו תקין.",
 		"show_map": "הצג מפה",
 		"show_details": "פרטי מסלול",
-		"planned_boarding_approach": "תוואי מתוכנן לפני העלייה (לא בזמן אמת)"
+		"planned_boarding_approach": "תוואי מתוכנן לפני העלייה (לא בזמן אמת)",
+		"waypoints": "נקודות ביניים לפי הסדר",
+		"remove_waypoint": "הסרת נקודת ביניים",
+		"waypoints_notice": "המסלול מחושב כמקטעים מחוברים; מוצג מסלול רציף אחד.",
+		"result_limit": "עד {count} מסלולים",
+		"rank_arrival_time": "מיון לפי הגעה",
+		"rank_duration": "מיון לפי משך",
+		"rank_transfers": "מיון לפי החלפות",
+		"rank_walking": "מיון לפי הליכה"
 	},
 	"tabs": {
 		"stops-and-stations": "תחנות וקווים",

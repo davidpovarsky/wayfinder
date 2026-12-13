@@ -33,6 +33,9 @@
 	let toResults = $state([]);
 	let selectedFrom = $state(null);
 	let selectedTo = $state(null);
+	let sharedWaypoints = $state([]);
+	let sharedMaxResults = $state(undefined);
+	let sharedRankBy = $state(undefined);
 	let isLoadingFrom = $state(false);
 	let isLoadingTo = $state(false);
 	let fromMarker;
@@ -297,6 +300,7 @@
 		if (isRawCoordinateLabel(fromPlace, selectedFrom))
 			void resolveCoordinateLabel(selectedFrom, true);
 		if (isRawCoordinateLabel(toPlace, selectedTo)) void resolveCoordinateLabel(selectedTo, false);
+		sharedWaypoints = [...sharedWaypoints].reverse();
 	}
 
 	// Always resolves to an OTP-response-shaped object ({ plan } or { error }),
@@ -324,6 +328,10 @@
 				request.toPlace = formatCoord(to, true);
 			}
 			const params = buildOTPParams(request);
+			for (const waypoint of sharedWaypoints)
+				params.append('via', formatCoord(waypoint, env.PUBLIC_OBA_REGION_NAME === 'ישראל'));
+			if (sharedMaxResults !== undefined) params.set('max_results', String(sharedMaxResults));
+			if (sharedRankBy) params.set('rank_by', sharedRankBy);
 
 			const url = `/api/otp/plan?${params}`;
 			const response = await fetch(url);
@@ -360,7 +368,10 @@
 				preserveCoordinates: env.PUBLIC_OBA_REGION_NAME === 'ישראל',
 				departureType: $tripOptions.departureType,
 				departureDate: $tripOptions.departureDate,
-				departureTime: $tripOptions.departureTime
+				departureTime: $tripOptions.departureTime,
+				waypoints: sharedWaypoints,
+				maxResults: sharedMaxResults,
+				rankBy: sharedRankBy
 			});
 			// using `resolve` would drop trip params
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -471,8 +482,14 @@
 				toPlace: tp,
 				departureType = 'now',
 				departureDate = null,
-				departureTime = null
+				departureTime = null,
+				waypoints = [],
+				maxResults = undefined,
+				rankBy = undefined
 			} = e.detail;
+			sharedWaypoints = waypoints;
+			sharedMaxResults = maxResults;
+			sharedRankBy = rankBy;
 			// Set BEFORE planTrip() reads $tripOptions and generates OTP parameters.
 			// An ordinary from/to link resets any prior scheduled trip to "now".
 			tripOptions.setSession('departureType', departureType);
@@ -509,6 +526,9 @@
 	onMount(() => {
 		if (browser) {
 			tabSwitchedHandler = () => {
+				sharedWaypoints = [];
+				sharedMaxResults = undefined;
+				sharedRankBy = undefined;
 				clearInput(true);
 				clearInput(false);
 			};
@@ -646,6 +666,40 @@
 			</button>
 		</div>
 	</div>
+
+	{#if sharedWaypoints.length}
+		<div class="mt-2 space-y-1 rounded-md border border-gray-300 p-2 dark:border-gray-600">
+			<div class="text-xs font-medium">{$t('trip-planner.waypoints')}</div>
+			{#each sharedWaypoints as waypoint, i}
+				<div class="flex items-center justify-between gap-2 text-sm">
+					<span>{i + 1}. {formatCoord(waypoint)}</span>
+					<button
+						type="button"
+						class="px-2 text-gray-500"
+						aria-label={$t('trip-planner.remove_waypoint')}
+						onclick={() => {
+							sharedWaypoints = sharedWaypoints.filter((_, n) => n !== i);
+							clearTripItineraries();
+							syncTripUrl();
+						}}>×</button
+					>
+				</div>
+			{/each}
+			<div class="text-xs text-gray-500">{$t('trip-planner.waypoints_notice')}</div>
+		</div>
+	{/if}
+	{#if sharedMaxResults !== undefined || sharedRankBy}
+		<div class="mt-2 flex flex-wrap gap-1.5">
+			{#if sharedMaxResults !== undefined}<OptionsPill
+					icon="≡"
+					label={$t('trip-planner.result_limit', { values: { count: sharedMaxResults } })}
+				/>{/if}
+			{#if sharedRankBy}<OptionsPill
+					icon="↕"
+					label={$t('trip-planner.rank_' + sharedRankBy)}
+				/>{/if}
+		</div>
+	{/if}
 
 	<!-- Options Pills (only show non-default options) -->
 	{#if $tripOptions.departureType !== 'now' || $tripOptions.wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}

@@ -518,11 +518,9 @@ def path_result(path, q):
         return 200, {"suggestions":result,"location":location}
     if path == "/otp/routers/default/plan":
         try:
-            origin,destination,body=otp_adapter.request_payload(q)
-            raw=fetch_mot("planner","RoutePlanning/GetRoutes",body=body,ttl=45)
-            if not isinstance(raw,list):
-                return 503, {"error": "Trip planner response was not a valid itinerary list"}
-            return 200,otp_adapter.map_response(raw,origin,destination,decode_here_polyline,google_polyline)
+            return 200,otp_adapter.plan_with_waypoints(q,
+                lambda body: fetch_mot("planner","RoutePlanning/GetRoutes",body=body,ttl=45),
+                decode_here_polyline,google_polyline)
         except MOTUnavailable as exc:
             return 503,{"error":str(exc)}
         except (ValueError,TypeError) as exc:
