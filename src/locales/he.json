@@ -182,7 +182,7 @@
 	"notifications": {
 		"route_load_failed": "לא ניתן לטעון את הקו הזה.",
 		"route_shape_failed": "לא ניתן להציג את תוואי הקו על המפה.",
-		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
+		"route_shape_partial": "לא ניתן להציג חלק מתוואי הקו. ייתכן שחסר מקטע במפה.",
 		"favorite_saved": "נשמר במועדפים.",
 		"favorite_removed": "הוסר מהמועדפים.",
 		"tap_to_retry": "לחצו לניסיון חוזר.",
