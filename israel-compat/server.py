@@ -345,6 +345,9 @@ def get_arrivals(live, stop_code_number, stop_identifier, min_before=0, min_afte
             scheduled = int(when.timestamp()*1000)
             if not current - min_before*60000 <= scheduled <= current + min_after*60000:
                 continue
+            stop_sequence = a.get("stopOrder")
+            if stop_sequence is not None and (type(stop_sequence) is not int or stop_sequence < 0):
+                raise MOTUnavailable("Invalid MOT stop order")
             r_id = f"mot:route:{rid}"
             trip_id = "mot:trip:" + str(rid) + ":" + str(a.get("staticTripId") or a.get("tripIdToDate") or scheduled)
             dest = name(a.get("headsign"))
@@ -355,7 +358,7 @@ def get_arrivals(live, stop_code_number, stop_identifier, min_before=0, min_afte
             predicted = bool(a.get("isRealTime"))
             arrival = {"routeId": r_id, "routeShortName": str(a.get("routeName") or ""),
                        "routeLongName": dest, "tripId": trip_id, "tripHeadsign": dest,
-                       "stopId": stop_identifier, "stopSequence": int(a.get("stopOrder") or 1),
+                       "stopId": stop_identifier, "stopSequence": stop_sequence,
                        "scheduledArrivalTime": scheduled, "scheduledDepartureTime": scheduled,
                        "predicted": predicted, "lastUpdateTime": current,
                        "serviceDate": int(when.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()*1000),
