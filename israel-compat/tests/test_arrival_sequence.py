@@ -76,8 +76,7 @@ class ArrivalSequenceTests(unittest.TestCase):
     def test_http_reports_malformed_provider_order_as_unavailable(self):
         raw = {"stopTimes": [observed_arrival(stopOrder=True)]}
         with patch.object(bridge, "ms", return_value=NOW), \
-             patch.object(bridge, "stop_and_routes", return_value=({"id": STOP}, [], [])), \
-             patch.object(bridge, "stop_details", return_value=raw), \
+             patch.object(bridge, "stop_and_routes", return_value=({"id": STOP}, [], [], raw)), \
              patch.object(bridge.Handler, "log_message"):
             server = bridge.ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler)
             thread = threading.Thread(target=server.serve_forever,
