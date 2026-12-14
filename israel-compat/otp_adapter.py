@@ -139,13 +139,14 @@ def request_payload(q):
     from zoneinfo import ZoneInfo
     try: tz=ZoneInfo("Asia/Jerusalem")
     except Exception: tz=datetime.now().astimezone().tzinfo
+    now=datetime.now(tz)
     raw_date=q.get("date",[""])[0]
     raw_time=q.get("time",[""])[0]
     try:
         if raw_date and raw_time:
             t=datetime.strptime(raw_date+" "+raw_time,"%m-%d-%Y %I:%M %p")
             t=t.replace(tzinfo=tz)
-        else:t=datetime.now(tz)
+        else:t=now
     except ValueError as exc:
         raise ValueError("Invalid journey date/time") from exc
     if "_segment_at" in q:
@@ -154,16 +155,19 @@ def request_payload(q):
         t=value.astimezone(tz)
     # The MOT backend requires BOTH optional time keys and route.stop explicitly
     # present as JSON null, matching the working iOS GetRoutesRequestDTO.
-    # The MOT planner also expects Jerusalem wall time WITHOUT a UTC offset.
+    # Match the official passenger client and TransitIL 2.0.2: the selected
+    # Jerusalem clock is an instant on the wire, serialized like Date.toJSON().
+    # Do not drop the offset or the milliseconds when connecting waypoints.
     arriving=q.get("arriveBy",["false"])[0]=="true"
+    planner_time=t.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z")
     options={
         "isAccessible":q.get("wheelchair",["false"])[0]=="true",
         "changes":True,
         "transportations":["bus","privateBus","lightRail","regionalTrain"],
         "sortBy":0,"maxTravelTime":600,"maxWalkTime":120,
         "transportationsForInitialUse":["bus","carmelit","lightRail","publicTaxi","rahbalit","train"],
-        "arrivalTime":t.strftime("%Y-%m-%dT%H:%M:%S") if arriving else None,
-        "departureTime":None if arriving else t.strftime("%Y-%m-%dT%H:%M:%S"),
+        "arrivalTime":planner_time if arriving else None,
+        "departureTime":None if arriving else planner_time,
     }
     address=lambda p,label:{"addressDetails":{"label":label},
                              "coordinates":{"lat":p["lat"],"lng":p["lon"]}}
@@ -171,7 +175,7 @@ def request_payload(q):
                    "destination":address(destination,"Destination"),
                    "stop":None,"options":options},
           "returnedRouteOptions":{"language":"he",
-                                  "isFutureSearch":t.timestamp()>=datetime.now(tz).timestamp()-60}}
+                                  "isFutureSearch":arriving or t.timestamp()>now.timestamp()+60*60}}
     return origin,destination,body
 
 
@@ -203,10 +207,8 @@ def plan_with_waypoints(q, fetch, decode_polyline, encode_polyline):
         return result
     origin,destination,body=request_payload(q)
     arriving=q.get("arriveBy",["false"])[0]=="true"
-    from zoneinfo import ZoneInfo
-    zone=ZoneInfo("Asia/Jerusalem")
     key="arrivalTime" if arriving else "departureTime"
-    boundary=int(datetime.fromisoformat(body["route"]["options"][key]).replace(tzinfo=zone).timestamp()*1000)
+    boundary=int(datetime.fromisoformat(body["route"]["options"][key].replace("Z","+00:00")).timestamp()*1000)
     points=[q["fromPlace"][0],*via,q["toPlace"][0]]
     segments=list(zip(points,points[1:]))
     if arriving:segments.reverse()

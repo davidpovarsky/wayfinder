@@ -47,8 +47,8 @@ class WaypointPlanningTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0][1], {"lat": 31.802345678, "lng": 35.211234567})
         self.assertEqual(calls[1][0], calls[0][1])
-        self.assertEqual(calls[0][2]["departureTime"], "2026-12-14T09:00:00")
-        self.assertEqual(calls[1][2]["departureTime"], "2026-12-14T09:10:00")
+        self.assertEqual(calls[0][2]["departureTime"], "2026-12-14T07:00:00.000Z")
+        self.assertEqual(calls[1][2]["departureTime"], "2026-12-14T07:10:00.000Z")
         itinerary = result["plan"]["itineraries"][0]
         self.assertEqual(len(itinerary["legs"]), 2)
         self.assertEqual(itinerary["duration"], 1200)
@@ -57,8 +57,8 @@ class WaypointPlanningTests(unittest.TestCase):
         calls = []
         result = self.plan(self.request(arriveBy=["true"]), self.provider(calls))
         self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[0][2]["arrivalTime"], "2026-12-14T09:00:00")
-        self.assertEqual(calls[1][2]["arrivalTime"], "2026-12-14T08:50:00")
+        self.assertEqual(calls[0][2]["arrivalTime"], "2026-12-14T07:00:00.000Z")
+        self.assertEqual(calls[1][2]["arrivalTime"], "2026-12-14T06:50:00.000Z")
         itinerary = result["plan"]["itineraries"][0]
         self.assertEqual(itinerary["legs"][0]["from"]["lat"], 31.812345678)
         self.assertEqual(itinerary["legs"][-1]["to"]["lat"], 31.792345678)

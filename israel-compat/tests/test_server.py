@@ -53,7 +53,7 @@ class APIContractTests(unittest.TestCase):
         self.assertIn("stop",route)
         self.assertIsNone(route["stop"])
         self.assertIsNone(route["options"]["arrivalTime"])
-        self.assertEqual(route["options"]["departureTime"],"2026-11-03T17:30:00")
+        self.assertEqual(route["options"]["departureTime"],"2026-11-03T15:30:00.000Z")
         self.assertEqual(route["origin"]["addressDetails"]["label"],"Origin")
         self.assertNotIn("+02:00",route["options"]["departureTime"])
         self.assertEqual(payload["returnedRouteOptions"]["language"],"he")
