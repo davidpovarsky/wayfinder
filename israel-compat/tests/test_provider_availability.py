@@ -156,6 +156,34 @@ class ProviderAvailabilityTests(unittest.TestCase):
                  patch.object(bridge, "fetch_mot", return_value=data):
                 self.assert_unavailable(*self.request(ARRIVALS_PATH))
 
+    def test_falsey_route_collections_are_invalid_even_with_valid_stop_times(self):
+        for routes in [0, False, {}, ""]:
+            with self.subTest(routes=routes), \
+                 patch.object(bridge, "lookup_stop", return_value=LOCAL_STOP), \
+                 patch.object(bridge, "stop_details", return_value={
+                     "routesInStop": routes, "stopTimes": []}):
+                self.assert_unavailable(*self.request(ARRIVALS_PATH))
+
+    def test_invalid_top_level_stop_times_are_rejected_even_with_valid_routes(self):
+        for times in [0, False, {}, "", [None], ["bad"], [3]]:
+            with self.subTest(times=times), \
+                 patch.object(bridge, "lookup_stop", return_value=LOCAL_STOP), \
+                 patch.object(bridge, "stop_details", return_value={
+                     "routesInStop": [], "stopTimes": times}):
+                self.assert_unavailable(*self.request(ARRIVALS_PATH))
+
+    def test_null_collection_can_use_another_explicitly_valid_collection(self):
+        for raw in [{"routesInStop": None, "stopTimes": []},
+                    {"routesInStop": [], "stopTimes": None},
+                    {"stopTimes": []}]:
+            with self.subTest(raw=raw), \
+                 patch.object(bridge, "lookup_stop", return_value=LOCAL_STOP), \
+                 patch.object(bridge, "stop_details", return_value=raw) as fetch:
+                status, body = self.request(ARRIVALS_PATH)
+                self.assertEqual(status, 200)
+                self.assertEqual(body["data"]["entry"]["arrivalsAndDepartures"], [])
+                fetch.assert_called_once_with(5997)
+
 
 if __name__ == "__main__":
     unittest.main()

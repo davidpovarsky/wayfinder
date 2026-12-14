@@ -208,9 +208,15 @@ def stop_and_routes(code, requested=None, *, require_live=False):
             isinstance(live.get("routesInStop"), list) or isinstance(live.get("stopTimes"), list))):
         raise MOTUnavailable("MOT stop arrival data unavailable")
     live = live if isinstance(live, dict) else {}
-    route_values = live.get("routesInStop") or []
+    route_values = live.get("routesInStop")
+    if route_values is None:
+        route_values = []
     if not isinstance(route_values, list) or any(not isinstance(r, dict) for r in route_values):
         raise MOTUnavailable("Invalid MOT stop routes")
+    stop_times = live.get("stopTimes")
+    if require_live and stop_times is not None and (
+            not isinstance(stop_times, list) or any(not isinstance(t, dict) for t in stop_times)):
+        raise MOTUnavailable("Invalid MOT stop arrival collection")
     merged = dict(local)
     merged.update({k:v for k,v in live.items() if v is not None})
     routes = [route_summary(x) for x in route_values if x.get("routeId")]
