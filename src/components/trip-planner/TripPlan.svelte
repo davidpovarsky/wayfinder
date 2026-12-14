@@ -21,7 +21,7 @@
 	import RecentTripsList from './RecentTripsList.svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { applyTripParams, clearTripUrl } from '$lib/urlState';
+	import { applyTripParams, clearTripUrl, formatCoord, parseCoord } from '$lib/urlState';
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -33,6 +33,9 @@
 	let toResults = $state([]);
 	let selectedFrom = $state(null);
 	let selectedTo = $state(null);
+	let sharedWaypoints = $state([]);
+	let sharedMaxResults = $state(undefined);
+	let sharedRankBy = $state(undefined);
 	let isLoadingFrom = $state(false);
 	let isLoadingTo = $state(false);
 	let fromMarker;
@@ -42,6 +45,45 @@
 	let toRequestId = 0;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
+	let fromReverseRequestId = 0;
+	let toReverseRequestId = 0;
+	let reverseMounted = true;
+
+	// A separate epoch for each field rejects late replies after edit,
+	// replace, swap, clearing the field or unmount.
+	async function resolveCoordinateLabel(coords, isFrom) {
+		const epoch = isFrom ? ++fromReverseRequestId : ++toReverseRequestId;
+		const query = new URLSearchParams({ lat: String(coords.lat), lng: String(coords.lng) });
+		let label = null;
+		try {
+			const response = await fetch('/api/oba/reverse-geocode?' + query);
+			if (response.ok) {
+				const body = await response.json();
+				label = typeof body.location?.name === 'string' ? body.location.name.trim() : null;
+			}
+		} catch {
+			// A network error leaves the precisely selected coordinates intact.
+		}
+		if (!reverseMounted) return;
+		if (epoch !== (isFrom ? fromReverseRequestId : toReverseRequestId)) return;
+		const selected = isFrom ? selectedFrom : selectedTo;
+		if (selected?.lat !== coords.lat || selected?.lng !== coords.lng) return;
+		const fallback = env.PUBLIC_OBA_REGION_NAME === 'ישראל' ? 'מיקום במפה' : null;
+		if (!label && !fallback) return;
+		if (isFrom) fromPlace = label || fallback;
+		else toPlace = label || fallback;
+	}
+
+	function isRawCoordinateLabel(label, coords) {
+		if (!coords) return false;
+		const parsed = parseCoord(label);
+		return (
+			!!parsed &&
+			Math.abs(parsed.lat - coords.lat) < 0.00001 &&
+			Math.abs(parsed.lng - coords.lng) < 0.00001
+		);
+	}
+
 	// Recent trips stay behind a compact control so the plan form doesn't grow
 	// a tall history list under From/To (see #577).
 	let showRecentTrips = $state(false);
@@ -125,6 +167,8 @@
 	}
 
 	async function handleSearchInput(query, isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		// Retyping a field starts a new trip, so drop any prior results/empty-state
 		// (and the parent's hasPlanned flag) instead of letting "No itineraries
 		// found" linger under the form while the rider edits.
@@ -145,6 +189,8 @@
 	}
 
 	async function selectLocation(suggestion, isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
@@ -192,6 +238,8 @@
 	}
 
 	function clearInput(isFrom) {
+		if (isFrom) ++fromReverseRequestId;
+		else ++toReverseRequestId;
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
 			fromPlace = '';
@@ -228,6 +276,8 @@
 	}
 
 	function swapLocations() {
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		const result = swapTripLocations({
 			fromPlace,
 			toPlace,
@@ -245,6 +295,12 @@
 		selectedTo = result.selectedTo;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
+		// A swap may interrupt an in-flight reverse lookup. Re-resolve only
+		// coordinates still displayed as raw numbers in their new field.
+		if (isRawCoordinateLabel(fromPlace, selectedFrom))
+			void resolveCoordinateLabel(selectedFrom, true);
+		if (isRawCoordinateLabel(toPlace, selectedTo)) void resolveCoordinateLabel(selectedTo, false);
+		sharedWaypoints = [...sharedWaypoints].reverse();
 	}
 
 	// Always resolves to an OTP-response-shaped object ({ plan } or { error }),
@@ -265,7 +321,17 @@
 
 		try {
 			const request = createRequestFromTripOptions(from, to, $tripOptions);
+			// Keep the original MOT planning point instead of rounding Israel
+			// coordinates through the legacy four-decimal OTP serializer.
+			if (env.PUBLIC_OBA_REGION_NAME === 'ישראל') {
+				request.fromPlace = formatCoord(from, true);
+				request.toPlace = formatCoord(to, true);
+			}
 			const params = buildOTPParams(request);
+			for (const waypoint of sharedWaypoints)
+				params.append('via', formatCoord(waypoint, env.PUBLIC_OBA_REGION_NAME === 'ישראל'));
+			if (sharedMaxResults !== undefined) params.set('max_results', String(sharedMaxResults));
+			if (sharedRankBy) params.set('rank_by', sharedRankBy);
 
 			const url = `/api/otp/plan?${params}`;
 			const response = await fetch(url);
@@ -299,9 +365,13 @@
 				selectedTo,
 				fromPlace,
 				toPlace,
+				preserveCoordinates: env.PUBLIC_OBA_REGION_NAME === 'ישראל',
 				departureType: $tripOptions.departureType,
 				departureDate: $tripOptions.departureDate,
-				departureTime: $tripOptions.departureTime
+				departureTime: $tripOptions.departureTime,
+				waypoints: sharedWaypoints,
+				maxResults: sharedMaxResults,
+				rankBy: sharedRankBy
 			});
 			// using `resolve` would drop trip params
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -372,6 +442,8 @@
 		const { type, lat, lng } = e.detail;
 		const coords = { lat, lng };
 		const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+		if (type === 'from') ++fromReverseRequestId;
+		if (type === 'to') ++toReverseRequestId;
 
 		clearTripItineraries();
 
@@ -383,6 +455,7 @@
 			fromPlace = label;
 			fromResults = [];
 			fromMarker = mapProvider.addPinMarker(coords, $t('trip-planner.from'));
+			void resolveCoordinateLabel(coords, true);
 		} else if (type === 'to') {
 			if (toMarker) {
 				mapProvider.removePinMarker(toMarker);
@@ -391,6 +464,7 @@
 			toPlace = label;
 			toResults = [];
 			toMarker = mapProvider.addPinMarker(coords, $t('trip-planner.to'));
+			void resolveCoordinateLabel(coords, false);
 		}
 	}
 
@@ -408,8 +482,14 @@
 				toPlace: tp,
 				departureType = 'now',
 				departureDate = null,
-				departureTime = null
+				departureTime = null,
+				waypoints = [],
+				maxResults = undefined,
+				rankBy = undefined
 			} = e.detail;
+			sharedWaypoints = waypoints;
+			sharedMaxResults = maxResults;
+			sharedRankBy = rankBy;
 			// Set BEFORE planTrip() reads $tripOptions and generates OTP parameters.
 			// An ordinary from/to link resets any prior scheduled trip to "now".
 			tripOptions.setSession('departureType', departureType);
@@ -419,6 +499,10 @@
 			toPlace = tp;
 			selectedFrom = from;
 			selectedTo = to;
+			++fromReverseRequestId;
+			++toReverseRequestId;
+			if (isRawCoordinateLabel(fp, from)) void resolveCoordinateLabel(from, true);
+			if (isRawCoordinateLabel(tp, to)) void resolveCoordinateLabel(to, false);
 			fromResults = [];
 			toResults = [];
 			await planTrip();
@@ -442,6 +526,9 @@
 	onMount(() => {
 		if (browser) {
 			tabSwitchedHandler = () => {
+				sharedWaypoints = [];
+				sharedMaxResults = undefined;
+				sharedRankBy = undefined;
 				clearInput(true);
 				clearInput(false);
 			};
@@ -458,6 +545,9 @@
 	});
 
 	onDestroy(() => {
+		reverseMounted = false;
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });
@@ -484,11 +574,17 @@
 	});
 
 	async function handleRecentTripSelect(trip) {
+		++fromReverseRequestId;
+		++toReverseRequestId;
 		showRecentTrips = false;
 		fromPlace = trip.fromPlace;
 		toPlace = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
+		if (isRawCoordinateLabel(trip.fromPlace, trip.fromCoords))
+			void resolveCoordinateLabel(trip.fromCoords, true);
+		if (isRawCoordinateLabel(trip.toPlace, trip.toCoords))
+			void resolveCoordinateLabel(trip.toCoords, false);
 
 		// Auto-run the search
 		await planTrip();
@@ -570,6 +666,40 @@
 			</button>
 		</div>
 	</div>
+
+	{#if sharedWaypoints.length}
+		<div class="mt-2 space-y-1 rounded-md border border-gray-300 p-2 dark:border-gray-600">
+			<div class="text-xs font-medium">{$t('trip-planner.waypoints')}</div>
+			{#each sharedWaypoints as waypoint, i (waypoint)}
+				<div class="flex items-center justify-between gap-2 text-sm">
+					<span>{i + 1}. {formatCoord(waypoint)}</span>
+					<button
+						type="button"
+						class="px-2 text-gray-500"
+						aria-label={$t('trip-planner.remove_waypoint')}
+						onclick={() => {
+							sharedWaypoints = sharedWaypoints.filter((_, n) => n !== i);
+							clearTripItineraries();
+							syncTripUrl();
+						}}>×</button
+					>
+				</div>
+			{/each}
+			<div class="text-xs text-gray-500">{$t('trip-planner.waypoints_notice')}</div>
+		</div>
+	{/if}
+	{#if sharedMaxResults !== undefined || sharedRankBy}
+		<div class="mt-2 flex flex-wrap gap-1.5">
+			{#if sharedMaxResults !== undefined}<OptionsPill
+					icon="≡"
+					label={$t('trip-planner.result_limit', { values: { count: sharedMaxResults } })}
+				/>{/if}
+			{#if sharedRankBy}<OptionsPill
+					icon="↕"
+					label={$t('trip-planner.rank_' + sharedRankBy)}
+				/>{/if}
+		</div>
+	{/if}
 
 	<!-- Options Pills (only show non-default options) -->
 	{#if $tripOptions.departureType !== 'now' || $tripOptions.wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}

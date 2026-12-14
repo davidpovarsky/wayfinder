@@ -205,6 +205,11 @@
 		}
 		const controller = new AbortController();
 		abortController = controller;
+		const requestIsCurrent = () =>
+			!isDestroyed &&
+			!controller.signal.aborted &&
+			abortController === controller &&
+			stop?.id === stopID;
 
 		loading = true;
 		try {
@@ -226,11 +231,18 @@
 					}
 				);
 
+				if (!requestIsCurrent()) return null;
 				if (!response.ok) {
 					throw new Error('Unable to fetch arrival/departure data');
 				}
 
 				data = await response.json();
+				// An aborted fetch or a slow body read may still resolve after the
+				// user has selected another stop. Never commit that old response.
+				if (!requestIsCurrent()) return null;
+				if (data?.data?.entry?.stopId && data.data.entry.stopId !== stopID) {
+					throw new Error('Arrival/departure response is for a different stop');
+				}
 				entry = withVisibleArrivals(data?.data?.entry, Date.now());
 				count = entry?.arrivalsAndDepartures?.length ?? 0;
 
@@ -264,6 +276,7 @@
 
 			if (isFirstLoad) {
 				await tick();
+				if (!requestIsCurrent()) return null;
 				isFirstLoad = false;
 			}
 			// Clear a stale "no more arrivals" hint only when a refresh actually
@@ -278,7 +291,7 @@
 			return count;
 		} catch (err) {
 			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
-			if (err.name !== 'AbortError') {
+			if (err.name !== 'AbortError' && requestIsCurrent()) {
 				error = 'Unable to fetch arrival/departure data';
 			}
 			return null;
@@ -330,7 +343,10 @@
 
 	// Manual refresh for the toolbar button: fetch now and restart the poll timer.
 	export function refresh() {
-		if (stop?.id) resetDataFetchInterval(stop.id, { allowAutoExtend: true, preserveWindow: true });
+		if (stop?.id) {
+			loadingMore = false;
+			resetDataFetchInterval(stop.id, { allowAutoExtend: true, preserveWindow: true });
+		}
 	}
 
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
@@ -344,11 +360,15 @@
 
 		// Reset the poll timer so a background refresh doesn't abort this request
 		// mid-flight (which would make us wrongly report "no more arrivals").
-		const count = await resetDataFetchInterval(stop.id, {
+		const currentStopID = stop.id;
+		const request = resetDataFetchInterval(currentStopID, {
 			allowAutoExtend: false,
 			preserveWindow: true
 		});
+		const currentGeneration = fetchGeneration;
+		const count = await request;
 
+		if (isDestroyed || currentGeneration !== fetchGeneration || stop?.id !== currentStopID) return;
 		loadingMore = false;
 		// Only conclude "no more arrivals" from a request that actually completed.
 		if (count !== null) {
@@ -367,6 +387,7 @@
 		// Only re-run when the stop changes; reset the window for the new stop.
 		untrack(() => {
 			minutesAfter = DEFAULT_MINUTES_AFTER;
+			loadingMore = false;
 			noMoreArrivals = false;
 			noMoreArrivalsBoundary = 0;
 			isFirstLoad = true;

@@ -107,6 +107,56 @@ describe('StopPane layover collapsing', () => {
 		global.fetch.mockReset();
 	});
 
+	test('renders and selects both MOT visits when their stop order is unknown', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		const first = { ...departure, tripId: 'mot:trip:33285:12345', stopSequence: null };
+		const second = { ...first, scheduledArrivalTime: first.scheduledArrivalTime + 600000 };
+		global.fetch.mockImplementation(() => new Promise(() => {}));
+		const tripSelected = vi.fn();
+		const { container } = render(StopPane, {
+			props: {
+				...defaultProps,
+				tripSelected,
+				arrivalsAndDeparturesResponse: responseWith([first, second])
+			}
+		});
+
+		await waitFor(() => expect(ArrivalDeparture).toHaveBeenCalledTimes(2));
+		const buttons = container.querySelectorAll('button[aria-expanded]');
+		expect(buttons).toHaveLength(2);
+		await fireEvent.click(buttons[0]);
+		expect(buttons[0]).toHaveAttribute('aria-expanded', 'true');
+		expect(buttons[1]).toHaveAttribute('aria-expanded', 'false');
+		await fireEvent.click(buttons[1]);
+		expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
+		expect(buttons[1]).toHaveAttribute('aria-expanded', 'true');
+		expect(tripSelected).toHaveBeenLastCalledWith({ detail: second });
+	});
+
+	test('clears an unknown MOT visit selection when a refresh cannot identify that visit', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		const first = { ...departure, tripId: 'mot:trip:33285:12345', stopSequence: null };
+		const nextObservation = { ...first, predictedArrivalTime: first.predictedArrivalTime + 60000 };
+		global.fetch
+			.mockResolvedValueOnce({ ok: true, json: async () => responseWith([first]) })
+			.mockResolvedValueOnce({ ok: true, json: async () => responseWith([nextObservation]) });
+		const tripSelected = vi.fn();
+		const handleUpdateRouteMap = vi.fn();
+		const { container, component } = render(StopPane, {
+			props: { stop: mockStopData, tripSelected, handleUpdateRouteMap }
+		});
+		await waitFor(() => expect(ArrivalDeparture).toHaveBeenCalledTimes(1));
+		await tick();
+		await fireEvent.click(container.querySelector('button[aria-expanded]'));
+		expect(tripSelected).toHaveBeenLastCalledWith({ detail: first });
+
+		component.refresh();
+		await waitFor(() => expect(ArrivalDeparture).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(tripSelected).toHaveBeenLastCalledWith({ detail: null }));
+		expect(handleUpdateRouteMap).toHaveBeenLastCalledWith({ detail: { show: false } });
+		expect(container.querySelector('button[aria-expanded="true"]')).toBeNull();
+	});
+
 	test('forwards the selected arrival to the map and clears it on toggle-off', async () => {
 		const { departure } = makeLayoverPair(Date.now());
 		global.fetch.mockImplementation(() => new Promise(() => {}));

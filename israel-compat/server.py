@@ -15,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 import json
 import otp_adapter
+from reverse_address import lookup_shared_address
 import math
 import os
 import re
@@ -193,27 +194,41 @@ def route_details(rid):
     return fetch_mot("scheduler", "Routes/GetRouteFullData", {"routeId": rid}, ttl=300)
 
 
-def stop_and_routes(code, requested=None):
+def stop_and_routes(code, requested=None, *, require_live=False):
     local = lookup_stop(code)
     if not local:
-        return None, [], []
+        return None, [], [], {}
     try:
         live = stop_details(code)
-        live = live if isinstance(live, dict) else {}
     except MOTUnavailable:
+        if require_live:
+            raise
         live = {}
+    if require_live and not (isinstance(live, dict) and (
+            isinstance(live.get("routesInStop"), list) or isinstance(live.get("stopTimes"), list))):
+        raise MOTUnavailable("MOT stop arrival data unavailable")
+    live = live if isinstance(live, dict) else {}
+    route_values = live.get("routesInStop")
+    if route_values is None:
+        route_values = []
+    if not isinstance(route_values, list) or any(not isinstance(r, dict) for r in route_values):
+        raise MOTUnavailable("Invalid MOT stop routes")
+    stop_times = live.get("stopTimes")
+    if require_live and stop_times is not None and (
+            not isinstance(stop_times, list) or any(not isinstance(t, dict) for t in stop_times)):
+        raise MOTUnavailable("Invalid MOT stop arrival collection")
     merged = dict(local)
     merged.update({k:v for k,v in live.items() if v is not None})
-    routes = [route_summary(x) for x in live.get("routesInStop", []) if x.get("routeId")]
-    agencies = list({x["id"]: x for x in [agency(r.get("agencyId"), r.get("agencyName")) for r in live.get("routesInStop", [])]}.values())
-    return serialize_stop(merged, requested), routes, agencies
+    routes = [route_summary(x) for x in route_values if x.get("routeId")]
+    agencies = list({x["id"]: x for x in [agency(r.get("agencyId"), r.get("agencyName")) for r in route_values]}.values())
+    return serialize_stop(merged, requested), routes, agencies, live
 
 
 def fetch_next_stop_times(live, code):
     """Reuse iOS MOTCompatibilityDataLoader's per-route POST strategy.
 
     HTTP responses are real, cached for 20 seconds, and bounded at four
-    concurrent requests. Missing/blocked routes produce no invented ETAs.
+    concurrent requests. Failed routes remain unavailable, never an empty timetable.
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
     routes = [r for r in live.get("routesInStop",[]) if r.get("routeDesc") and r.get("routeId")]
@@ -221,24 +236,24 @@ def fetch_next_stop_times(live, code):
 
     def fetch_route(route):
         desc=route["routeDesc"]
-        try:
-            data = fetch_mot("scheduler", "Routes/GetNextStopTimesAndLocation",
-                             body={"routeDesc":desc,"stopCodes":[int(code)]},ttl=20)
-            times=(data or {}).get(str(code)) or {}
-            out = []
-            for item in times.get("stopTimes") or []:
-                out.append({**item,"routeId":route["routeId"],"routeName":route.get("routeName"),
-                            "headsign":route.get("headsign") or route.get("routeLongName")})
-            return out
-        except (MOTUnavailable,AttributeError,ValueError,TypeError):
-            return []
+        data = fetch_mot("scheduler", "Routes/GetNextStopTimesAndLocation",
+                         body={"routeDesc":desc,"stopCodes":[int(code)]},ttl=20)
+        times = data.get(str(code)) if isinstance(data, dict) else None
+        if not isinstance(times, dict) or not isinstance(times.get("stopTimes"), list):
+            raise MOTUnavailable("MOT route arrival data unavailable")
+        out = []
+        for item in times["stopTimes"]:
+            if not isinstance(item, dict):
+                raise MOTUnavailable("Invalid MOT route arrival")
+            out.append({**item,"routeId":route["routeId"],"routeName":route.get("routeName"),
+                        "headsign":route.get("headsign") or route.get("routeLongName")})
+        return out
 
     if not dedup: return []
     collected=[]
     with ThreadPoolExecutor(max_workers=4) as pool:
         for future in as_completed([pool.submit(fetch_route,r) for r in dedup]):
-            try:collected.extend(future.result())
-            except Exception:pass
+            collected.extend(future.result())
     return collected
 
 
@@ -344,6 +359,9 @@ def get_arrivals(live, stop_code_number, stop_identifier, min_before=0, min_afte
             scheduled = int(when.timestamp()*1000)
             if not current - min_before*60000 <= scheduled <= current + min_after*60000:
                 continue
+            stop_sequence = a.get("stopOrder")
+            if stop_sequence is not None and (type(stop_sequence) is not int or stop_sequence < 0):
+                raise MOTUnavailable("Invalid MOT stop order")
             r_id = f"mot:route:{rid}"
             trip_id = "mot:trip:" + str(rid) + ":" + str(a.get("staticTripId") or a.get("tripIdToDate") or scheduled)
             dest = name(a.get("headsign"))
@@ -354,7 +372,7 @@ def get_arrivals(live, stop_code_number, stop_identifier, min_before=0, min_afte
             predicted = bool(a.get("isRealTime"))
             arrival = {"routeId": r_id, "routeShortName": str(a.get("routeName") or ""),
                        "routeLongName": dest, "tripId": trip_id, "tripHeadsign": dest,
-                       "stopId": stop_identifier, "stopSequence": int(a.get("stopOrder") or 1),
+                       "stopId": stop_identifier, "stopSequence": stop_sequence,
                        "scheduledArrivalTime": scheduled, "scheduledDepartureTime": scheduled,
                        "predicted": predicted, "lastUpdateTime": current,
                        "serviceDate": int(when.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()*1000),
@@ -441,6 +459,49 @@ def path_result(path, q):
     if path in ("/otp", "/otp/"):
         # Wayfinder probes this endpoint to select OTP 1.x-compatible REST.
         return 200, {"version": {"major": 1, "minor": 0}, "service": "israel-otp-compat"}
+    if path == "/geo/reverse":
+        # Address-first, using the installed shared TransitIL engine.
+        # A nearby verified stop is only an explicitly approximate fallback.
+        try:
+            lat = float(q.get("lat", [""])[0])
+            lon = float(q.get("lng", [""])[0])
+        except (TypeError, ValueError, OverflowError):
+            return 400, {"error": "Invalid coordinates"}
+        if not (math.isfinite(lat) and math.isfinite(lon)
+                and 29 <= lat <= 34 and 34 <= lon <= 37):
+            return 400, {"error": "Coordinates outside Israel"}
+        address_status, address = lookup_shared_address(lat, lon)
+        if address is not None:
+            return 200, {"location": address, "address_status": address_status}
+        candidates = query_stops(lat=lat, lon=lon, lat_span=0.01,
+                                 lon_span=0.01, limit=24)
+        nearest = None
+        for stop in candidates:
+            try:
+                slat, slon = float(stop["lat"]), float(stop["lon"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            h = (math.sin(math.radians(slat - lat) / 2) ** 2
+                 + math.cos(math.radians(lat)) * math.cos(math.radians(slat))
+                 * math.sin(math.radians(slon - lon) / 2) ** 2)
+            meters = 6371000 * 2 * math.asin(min(1.0, math.sqrt(max(0.0, h))))
+            if nearest is None or meters < nearest[0]:
+                nearest = (meters, stop)
+        if nearest is None or nearest[0] > 150:
+            return 200, {"location": None, "address_status": address_status}
+        meters, stop = nearest
+        title = str(stop.get("name_he") or "").strip()
+        city = str(stop.get("city") or "").strip()
+        if not title:
+            return 200, {"location": None, "address_status": address_status}
+        label = "ליד תחנת " + title
+        if city and city not in title:
+            label += ", " + city
+        return 200, {"address_status": address_status,
+                     "location": {"name": label, "formatted_address": label,
+                                  "approximate": True, "source": "verified_stop_catalog",
+                                  "precision": "nearby_stop", "distanceMeters": round(meters),
+                                  "geometry": {"location": {"lat": lat, "lng": lon}}}}
     if path == "/geo/search":
         term=(q.get("query",[""])[0] or "").strip()[:120]
         if len(term)<2:
@@ -474,11 +535,9 @@ def path_result(path, q):
         return 200, {"suggestions":result,"location":location}
     if path == "/otp/routers/default/plan":
         try:
-            origin,destination,body=otp_adapter.request_payload(q)
-            raw=fetch_mot("planner","RoutePlanning/GetRoutes",body=body,ttl=45)
-            if not isinstance(raw,list):
-                return 503, {"error": "Trip planner response was not a valid itinerary list"}
-            return 200,otp_adapter.map_response(raw,origin,destination,decode_here_polyline,google_polyline)
+            return 200,otp_adapter.plan_with_waypoints(q,
+                lambda body: fetch_mot("planner","RoutePlanning/GetRoutes",body=body,ttl=45),
+                decode_here_polyline,google_polyline)
         except MOTUnavailable as exc:
             return 503,{"error":str(exc)}
         except (ValueError,TypeError) as exc:
@@ -517,24 +576,24 @@ def path_result(path, q):
     if endpoint == "routes-for-location.json":
         term = q.get("query",[""])[0].strip()
         if term:
-            try:
-                live = fetch_mot("planner", "AutoComplete/SearchLines",
-                                 {"searchTerm": term}, ttl=180)
-                newly_found = [route_summary(r) for r in (live or []) if r.get("routeId")]
-                with _lock:
-                    _known_routes.update({r["id"]:r for r in newly_found})
-            except MOTUnavailable:
-                pass
-        with _lock:
-            routes = [r for r in _known_routes.values()
-                      if not term or term in r["shortName"] or term in r["longName"]][:100]
+            live = fetch_mot("planner", "AutoComplete/SearchLines",
+                             {"searchTerm": term}, ttl=180)
+            if not isinstance(live, list) or any(not isinstance(r, dict) for r in live):
+                raise MOTUnavailable("MOT route search data unavailable")
+            newly_found = [route_summary(r) for r in live if r.get("routeId")]
+            with _lock:
+                _known_routes.update({r["id"]:r for r in newly_found})
+            routes = newly_found[:100]
+        else:
+            with _lock:
+                routes = list(_known_routes.values())[:100]
         return 200, envelope({"list":routes,"outOfRange":False,
                               "limitExceeded":len(routes)>=100,
                               "references":refs(routes=routes,agencies=[agency()])})
     m = re.fullmatch(r"stop/([^/]+)\.json", endpoint)
     if m:
         code = stop_code(m[1])
-        stop, routes, agencies = stop_and_routes(code, m[1]) if code else (None, [], [])
+        stop, routes, agencies, _ = stop_and_routes(code, m[1]) if code else (None, [], [], {})
         if not stop: return 200, envelope({"entry":None,"references":refs()})
         with _lock:
             _known_routes.update({r["id"]:r for r in routes})
@@ -542,12 +601,9 @@ def path_result(path, q):
     m = re.fullmatch(r"arrivals-and-departures-for-stop/([^/]+)\.json", endpoint)
     if m:
         code = stop_code(m[1])
-        stop, routes, agencies = stop_and_routes(code, m[1]) if code else (None, [], [])
+        stop, routes, agencies, raw = stop_and_routes(code, m[1], require_live=True) if code else (None, [], [], {})
         if not stop: return 200, envelope({"entry":None,"references":refs()})
         with _lock: _known_routes.update({r["id"]:r for r in routes})
-        raw = {}
-        try: raw = stop_details(code) or {}
-        except MOTUnavailable: pass
         if raw.get("routesInStop"):
             raw = {**raw, "stopTimes":list(raw.get("stopTimes") or [])+
                    fetch_next_stop_times(raw,code)}

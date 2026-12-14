@@ -1,6 +1,7 @@
 <script>
 	import { t } from 'svelte-i18n';
-	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { fourDigitTimeFormat, msToTimeString } from '$lib/dateTimeFormat';
+	import { env } from '$env/dynamic/public';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Clock, Rss } from '@lucide/svelte';
 	let {
@@ -16,6 +17,11 @@
 	} = $props();
 
 	const MS_IN_MINS = 60000;
+	// Arrival timestamps are instants; the displayed clock belongs to the
+	// transit region, not the device/browser. Relative ETA remains epoch-based.
+	function formatArrivalTime(ms) {
+		return msToTimeString(ms, env.PUBLIC_OBA_TIMEZONE || undefined, fourDigitTimeFormat);
+	}
 
 	let routeShortName = $derived(arrivalDeparture.routeShortName);
 	let tripHeadsign = $derived(arrivalDeparture.tripHeadsign);
@@ -145,9 +151,11 @@
 				hour: '2-digit',
 				minute: '2-digit'
 			});
+			const formatFrequencyTime = (ms) =>
+				msToTimeString(ms, env.PUBLIC_OBA_TIMEZONE || undefined, formatter);
 
 			if (now < frequency.startTime) {
-				const label = formatter.format(new Date(frequency.startTime));
+				const label = formatFrequencyTime(frequency.startTime);
 				return $t('status.frequency_from', {
 					values: {
 						headway: headwayAsMinutes,
@@ -155,7 +163,7 @@
 					}
 				});
 			} else {
-				const label = formatter.format(new Date(frequency.endTime));
+				const label = formatFrequencyTime(frequency.endTime);
 				return $t('status.frequency_until', {
 					values: {
 						headway: headwayAsMinutes,
@@ -213,7 +221,7 @@
 				if (!includeArrivalDepartureInStatusLabel || !scheduledTime || scheduledTime === 0) {
 					return $t('status.scheduled');
 				}
-				const formattedTime = msToLocalArrivalDepartureTimeString(scheduledTime);
+				const formattedTime = formatArrivalTime(scheduledTime);
 				return isArrival
 					? $t('status.arrived_at_time', { values: { time: formattedTime } })
 					: $t('status.departed_at_time', { values: { time: formattedTime } });
@@ -278,7 +286,7 @@
 		<p class="truncate text-sm">
 			{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
 				<span class="text-gray-500 dark:text-gray-400"
-					>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime)} ·</span
+					>{formatArrivalTime(arrivalInfo.displayTime)} ·</span
 				>
 			{/if}
 			<span class={arrivalInfo.color}>{arrivalInfo.statusText}</span>

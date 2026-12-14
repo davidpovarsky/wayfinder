@@ -45,7 +45,9 @@ function getRegionTimeZone() {
  * @throws {HttpError} SvelteKit HttpError on non-2xx responses
  */
 async function fetchREST(params) {
-	const searchParams = new URLSearchParams(params);
+	const { via = [], ...rest } = params;
+	const searchParams = new URLSearchParams(rest);
+	for (const point of via) searchParams.append('via', point);
 	const otpUrl = `${env.PUBLIC_OTP_SERVER_URL}/routers/default/plan?${searchParams}`;
 
 	const response = await fetch(otpUrl, {
@@ -107,7 +109,19 @@ function buildParamsFromRequest(url) {
 	const transferPenalty =
 		url.searchParams.get('transferPenalty') || String(OTP_DEFAULTS.transferPenalty);
 
+	const via = url.searchParams.getAll('via');
+	const maxResults = url.searchParams.get('max_results');
+	const rankBy = url.searchParams.get('rank_by');
+	if (
+		via.length > 3 ||
+		(maxResults !== null && !/^[1-5]$/.test(maxResults)) ||
+		(rankBy !== null && !['arrival_time', 'duration', 'transfers', 'walking'].includes(rankBy))
+	)
+		throw error(400, 'Invalid journey options');
 	return {
+		via,
+		...(maxResults !== null ? { max_results: maxResults } : {}),
+		...(rankBy !== null ? { rank_by: rankBy } : {}),
 		fromPlace,
 		toPlace,
 		time,
@@ -136,6 +150,8 @@ export async function GET({ url }) {
 
 	try {
 		if (apiType === 'graphql') {
+			if (params.via.length || params.max_results || params.rank_by)
+				throw error(400, 'These journey options require the Israel MOT REST adapter');
 			return await fetchGraphQL(params, getRegionTimeZone());
 		}
 		// Default to REST when apiType is 'rest' or null (server unreachable at startup).

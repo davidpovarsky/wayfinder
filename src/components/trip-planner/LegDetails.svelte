@@ -160,7 +160,8 @@
 		<div class="flex flex-wrap items-center gap-2">
 			{#if !isWalking && leg.routeShortName}
 				<span class={colorStyles.badgeClass} style={colorStyles.badgeStyle}>
-					{$t('route')} {leg.routeShortName}
+					{$t('route')}
+					{leg.routeShortName}
 				</span>
 			{/if}
 			<span class="font-semibold text-gray-900 dark:text-white">{leg.headsign}</span>

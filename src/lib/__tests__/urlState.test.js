@@ -213,6 +213,25 @@ describe('applyTripParams', () => {
 		});
 	});
 
+	it('preserves exact Israel trip coordinates when requested', () => {
+		const url = new URL('https://example.com/');
+		const from = { lat: 31.812345678, lng: 35.201234567 };
+		const to = { lat: 31.792345678, lng: 35.221234567 };
+		applyTripParams(url, {
+			selectedFrom: from,
+			selectedTo: to,
+			fromPlace: 'A',
+			toPlace: 'B',
+			preserveCoordinates: true
+		});
+		expect(parseTripParams(url.searchParams)).toEqual({
+			selectedFrom: from,
+			selectedTo: to,
+			fromPlace: 'A',
+			toPlace: 'B'
+		});
+	});
+
 	it('does not write anything when coordinates are invalid', () => {
 		const url = new URL('https://example.com/');
 		applyTripParams(url, { selectedFrom: null, selectedTo: { lat: 32.8, lng: -117.2 } });
@@ -288,5 +307,40 @@ describe('clearTripUrl', () => {
 		expect(url.searchParams.has('from')).toBe(false);
 		expect(url.searchParams.has('to')).toBe(false);
 		expect(url.searchParams.get('keep')).toBe('1');
+	});
+});
+
+describe('Comma API journey link options', () => {
+	it('restores ordered waypoints, limit and ranking, then round trips them', () => {
+		const url = new URL(
+			'https://example.org/?plan=1&from=31.8,35.2&to=31.77,35.22&via=31.79,35.21&via=31.78,35.22&date=2026-12-13&time=22:00&arriveBy=true&max_results=5&rank_by=walking'
+		);
+		const trip = parseTripParams(url.searchParams);
+		expect(trip.waypoints).toEqual([
+			{ lat: 31.79, lng: 35.21 },
+			{ lat: 31.78, lng: 35.22 }
+		]);
+		expect(trip.maxResults).toBe(5);
+		expect(trip.rankBy).toBe('walking');
+		expect(trip.departureType).toBe('arriveBy');
+		applyTripParams(url, trip);
+		expect(url.searchParams.getAll('via')).toEqual(['31.79,35.21', '31.78,35.22']);
+		expect(url.searchParams.get('max_results')).toBe('5');
+		expect(url.searchParams.get('rank_by')).toBe('walking');
+		removeTripParams(url);
+		expect(url.searchParams.has('via')).toBe(false);
+		expect(url.searchParams.has('max_results')).toBe(false);
+		expect(url.searchParams.has('rank_by')).toBe(false);
+	});
+	it('rejects invalid or too many waypoints and invalid API options', () => {
+		const base = 'from=31.8,35.2&to=31.77,35.22&';
+		for (const extra of [
+			'via=bad',
+			'via=31.7,35.1&via=31.7,35.1&via=31.7,35.1&via=31.7,35.1',
+			'max_results=0',
+			'max_results=6',
+			'rank_by=bad'
+		])
+			expect(parseTripParams(new URLSearchParams(base + extra))).toBeNull();
 	});
 });

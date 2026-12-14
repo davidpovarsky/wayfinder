@@ -385,7 +385,7 @@
 		activeTab = 'stops';
 	}
 
-    let hasRestoredSharedRoute = false;
+	let hasRestoredSharedRoute = false;
 
 	// Telegram / Nevo agent deep link: /?route=mot:route:33285.
 	// Open the same interactive route sheet used for a manual route click.
@@ -445,7 +445,7 @@
 			await tick();
 			if (trip) {
 				window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: trip }));
-			} else if (!emptyPlannerLink) {
+			} else if (hasTripParams(searchParams)) {
 				window.dispatchEvent(new CustomEvent('invalidSharedTrip'));
 			}
 		} catch (error) {

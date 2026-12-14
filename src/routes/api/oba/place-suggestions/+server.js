@@ -18,11 +18,12 @@ export async function GET({ url }) {
 
 	let suggestions;
 	try {
-		suggestions = isIsraelTransit() && !geocoderApiKey
-			? (await getIsraelPlaces(searchInput)).suggestions
-			: !geocoderApiKey ? [] : await fetchAutocompleteResults(
-				geocoderProvider, searchInput, geocoderApiKey, bounds
-			);
+		suggestions =
+			isIsraelTransit() && !geocoderApiKey
+				? (await getIsraelPlaces(searchInput)).suggestions
+				: !geocoderApiKey
+					? []
+					: await fetchAutocompleteResults(geocoderProvider, searchInput, geocoderApiKey, bounds);
 	} catch (err) {
 		console.error('Place suggestion provider unavailable:', err);
 		return json({ suggestions: [], error: 'ADDRESS_LOOKUP_UNAVAILABLE' }, { status: 503 });

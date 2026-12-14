@@ -17,6 +17,7 @@ vi.mock('$env/dynamic/private', () => ({
 
 vi.mock('$env/static/public', () => ({
 	PUBLIC_OBA_SERVER_URL: 'https://test.example.com/',
+	PUBLIC_OBA_REGION_NAME: 'Test Region',
 	PUBLIC_OBA_REGION_CENTER_LAT: '47.6',
 	PUBLIC_OBA_REGION_CENTER_LNG: '-122.3'
 }));

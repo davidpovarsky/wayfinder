@@ -452,3 +452,33 @@ describe('visibleArrivals', () => {
 		expect(visibleArrivals([row, fresher], t(1175))).toEqual([fresher]);
 	});
 });
+
+describe('MOT visits without a confirmed stop order', () => {
+	it.each([null, undefined])('keeps separate unknown visits for sequence %s', (stopSequence) => {
+		const first = makeArrival({
+			tripId: 'mot:trip:33285:12345',
+			scheduledArrivalTime: t(1200),
+			stopSequence: null
+		});
+		first.stopSequence = stopSequence;
+		// Even equal timestamps do not establish that these are the same visit.
+		const second = { ...first, tripStatus: { lastLocationUpdateTime: 2 } };
+		expect(makeKey(first)).not.toBe(makeKey(second));
+		expect(visibleArrivals([first, second], t(1175))).toEqual([first, second]);
+	});
+
+	it('retains the stable visit key and GPS deduplication for a confirmed zero order', () => {
+		const first = makeArrival({
+			tripId: 'mot:trip:33285:12345',
+			scheduledArrivalTime: t(1200),
+			stopSequence: 0
+		});
+		const fresher = { ...first, tripStatus: { lastLocationUpdateTime: 2 } };
+		expect(makeKey(first)).toBe(makeKey(fresher));
+		expect(visibleArrivals([first, fresher], t(1175))).toEqual([fresher]);
+	});
+
+	it('does not change the key contract for other OBA providers', () => {
+		expect(makeKey({ tripId: '1_100', serviceDate: 99 })).toBe('1_100_99_undefined');
+	});
+});

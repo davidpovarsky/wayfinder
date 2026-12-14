@@ -36,9 +36,10 @@ export async function GET({ url }) {
 	}
 
 	try {
-		const locationResponse = isIsraelTransit() && !geocoderApiKey
-			? (await getIsraelPlaces(searchInput)).location
-			: await locationSearch(searchInput, bounds);
+		const locationResponse =
+			isIsraelTransit() && !geocoderApiKey
+				? (await getIsraelPlaces(searchInput)).location
+				: await locationSearch(searchInput, bounds);
 
 		return new Response(JSON.stringify({ location: locationResponse }), {
 			headers: { 'Content-Type': 'application/json' }

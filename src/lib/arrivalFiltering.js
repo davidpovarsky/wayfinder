@@ -13,10 +13,14 @@ const MS_IN_MINS = 60000;
  * loop/circulator that serves the same stop twice in one trip does not share
  * a keyed {#each} identity.
  *
- * @param {{ tripId: string, serviceDate: number, stopSequence?: number }} arrival
- * @returns {string} Stable composite key for diffing across polls
+ * @param {{ tripId: string, serviceDate: number, stopSequence?: number | null }} arrival
+ * @returns {string | object} Stable visit key, or row identity when the MOT visit is unknown
  */
 export function makeKey(arrival) {
+	// An unknown MOT stop order cannot establish a trip-visit identity. Keep
+	// separate observations separate, and do not carry an unproven selection
+	// across polls. Known orders (including zero) retain the stable key below.
+	if (arrival.stopSequence == null && arrival.tripId.startsWith('mot:trip:')) return arrival;
 	return `${arrival.tripId}_${arrival.serviceDate}_${arrival.stopSequence}`;
 }
 

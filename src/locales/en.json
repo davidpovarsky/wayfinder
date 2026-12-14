@@ -7,6 +7,15 @@
 		"miles": "miles"
 	},
 	"trip-planner": {
+		"waypoints": "Ordered waypoints",
+		"remove_waypoint": "Remove waypoint",
+		"waypoints_notice": "Connected segments are planned in order; one continuous itinerary is returned.",
+		"result_limit": "Up to {count} itineraries",
+		"rank_arrival_time": "Rank by arrival",
+		"rank_duration": "Rank by duration",
+		"rank_transfers": "Rank by transfers",
+		"rank_walking": "Rank by walking",
+
 		"arrive": "Arrive",
 		"depart": "Depart",
 		"today": "Today",
@@ -65,7 +74,8 @@
 		"request_failed": "We couldn't reach the trip planning service. Please try again.",
 		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
 		"show_map": "Show map",
-		"show_details": "Trip details"
+		"show_details": "Trip details",
+		"planned_boarding_approach": "Planned bus route before boarding (not live)"
 	},
 	"tabs": {
 		"stops-and-stations": "Stops and Stations",
@@ -337,8 +347,8 @@
 		"route": "Route",
 		"no_stops": "No stop times available for this trip.",
 		"loading": "Loading trip details...",
-    "unavailable": "Trip details are not available at the moment.",
-    "route_stops_only": "Official route stop sequence. Trip-specific stop arrival times are not available.",
+		"unavailable": "Trip details are not available at the moment.",
+		"route_stops_only": "Official route stop sequence. Trip-specific stop arrival times are not available.",
 		"live_vehicle": "Live · vehicle {vehicleId}",
 		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
 	},
@@ -380,5 +390,16 @@
 		"tomorrow_at": "tomorrow at {time}",
 		"yesterday_at": "yesterday at {time}"
 	},
-	"skip_to_main_content": "Skip to main content"
+	"skip_to_main_content": "Skip to main content",
+	"route_comparison": {
+		"title": "Compare routes",
+		"map_label": "Combined route map",
+		"planned_only": "Official planned route shapes, not live vehicle positions.",
+		"loading": "Loading the selected routes…",
+		"unavailable": "Route geometry unavailable",
+		"partial": "Some route segments are unavailable",
+		"shared_stops": "Exact stops shared by all routes: {count}",
+		"shared_unknown": "Shared stops cannot be verified for all routes.",
+		"invalid": "Choose two to four distinct, verified MOT route identifiers."
+	}
 }
