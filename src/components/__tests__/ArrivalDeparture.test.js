@@ -38,6 +38,7 @@ vi.mock('svelte-i18n', () => {
 	};
 });
 
+import { env } from '$env/dynamic/public';
 import ArrivalDeparture from '../ArrivalDeparture.svelte';
 
 const MIN = 60000;
@@ -59,16 +60,68 @@ function baseArrival(overrides = {}) {
 }
 
 describe('ArrivalDeparture', () => {
+	let previousRegionTimezone;
 	// Freeze the clock so baseArrival() and the component derive their ETA from
 	// the same "now" -- otherwise a minute rollover between the two Date.now()
 	// calls could flip an exact assertion (e.g. "10m" -> "9m"). Only Date is
 	// faked; real timers are left alone so async rendering still works.
 	beforeEach(() => {
+		previousRegionTimezone = env.PUBLIC_OBA_TIMEZONE;
+		delete env.PUBLIC_OBA_TIMEZONE;
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(new Date('2026-07-22T12:00:00Z'));
 	});
 	afterEach(() => {
+		if (previousRegionTimezone === undefined) delete env.PUBLIC_OBA_TIMEZONE;
+		else env.PUBLIC_OBA_TIMEZONE = previousRegionTimezone;
 		vi.useRealTimers();
+	});
+
+	test.each([
+		['2026-01-16T21:55:00Z', '12:05 AM ·'],
+		['2026-07-22T20:55:00Z', '12:05 AM ·'],
+		['2026-07-22T12:00:00Z', '03:10 PM ·']
+	])('displays Israel local time for UTC browser at %s without changing ETA', (now, label) => {
+		env.PUBLIC_OBA_TIMEZONE = 'Asia/Jerusalem';
+		vi.setSystemTime(new Date(now));
+		render(ArrivalDeparture, { props: { arrivalDeparture: baseArrival() } });
+		expect(screen.getByText(label)).toBeInTheDocument();
+		expect(screen.getByText('10m')).toBeInTheDocument();
+	});
+
+	test('formats past Israel arrival in region time', () => {
+		env.PUBLIC_OBA_TIMEZONE = 'Asia/Jerusalem';
+		vi.setSystemTime(new Date('2026-01-16T22:05:00Z'));
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					predicted: false,
+					predictedArrivalTime: null,
+					scheduledArrivalTime: Date.now() - 4 * MIN
+				})
+			}
+		});
+		expect(screen.getByText('Arrived at 12:01 AM')).toBeInTheDocument();
+	});
+
+	test('formats frequency end in Israel time rather than browser time', () => {
+		env.PUBLIC_OBA_TIMEZONE = 'Asia/Jerusalem';
+		vi.setSystemTime(new Date('2026-07-22T20:50:00Z'));
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					predicted: false,
+					predictedArrivalTime: null,
+					frequency: { startTime: Date.now() - MIN, endTime: Date.now() + 20 * MIN, headway: 600 }
+				})
+			}
+		});
+		const expected = new Intl.DateTimeFormat([], {
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone: 'Asia/Jerusalem'
+		}).format(new Date(Date.now() + 20 * MIN));
+		expect(screen.getByText('Every 10 min until ' + expected)).toBeInTheDocument();
 	});
 
 	test('renders the headsign and a route badge with the short name', () => {
