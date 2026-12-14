@@ -389,5 +389,16 @@
 		"tomorrow_at": "tomorrow at {time}",
 		"yesterday_at": "yesterday at {time}"
 	},
-	"skip_to_main_content": "Skip to main content"
+	"skip_to_main_content": "Skip to main content",
+	"route_comparison": {
+		"title": "השוואת קווים",
+		"map_label": "מפת קווים משולבת",
+		"planned_only": "תוואי הקווים המתוכנן לפי המקור הרשמי, לא מיקום אוטובוסים בזמן אמת.",
+		"loading": "טוען את הקווים שנבחרו…",
+		"unavailable": "תוואי הקו אינו זמין",
+		"partial": "חלקים מתוואי הקו אינם זמינים",
+		"shared_stops": "תחנות זהות המשותפות לכל הקווים: {count}",
+		"shared_unknown": "לא ניתן לאמת תחנות משותפות לכל הקווים.",
+		"invalid": "יש לבחור שניים עד ארבעה מזהי קווים מאומתים ושונים של משרד התחבורה."
+	}
 }

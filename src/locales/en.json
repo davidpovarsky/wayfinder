@@ -390,5 +390,16 @@
 		"tomorrow_at": "tomorrow at {time}",
 		"yesterday_at": "yesterday at {time}"
 	},
-	"skip_to_main_content": "Skip to main content"
+	"skip_to_main_content": "Skip to main content",
+	"route_comparison": {
+		"title": "Compare routes",
+		"map_label": "Combined route map",
+		"planned_only": "Official planned route shapes, not live vehicle positions.",
+		"loading": "Loading the selected routes…",
+		"unavailable": "Route geometry unavailable",
+		"partial": "Some route segments are unavailable",
+		"shared_stops": "Exact stops shared by all routes: {count}",
+		"shared_unknown": "Shared stops cannot be verified for all routes.",
+		"invalid": "Choose two to four distinct, verified MOT route identifiers."
+	}
 }

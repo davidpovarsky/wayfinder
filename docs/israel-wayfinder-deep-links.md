@@ -80,3 +80,13 @@ Use the API's returned wayfinder_url verbatim. Its date/time are Israel-local.
   and arrival times. One feasible itinerary is returned, not a global optimum.
   A missing segment returns no complete itinerary, never a fabricated route.
 - No authorization tokens or other credentials belong in a shared URL.
+
+## Combined planned route comparison
+
+Use `/compare?route=mot%3Aroute%3A33285&route=mot%3Aroute%3A10459`
+with two to four distinct exact MOT route IDs returned by the transport
+service. Do not substitute public line numbers for route IDs. The view
+reuses the existing stops-for-route API and map provider, shows separate
+colors and missing-shape warnings, and counts exact shared stop IDs only
+when every route's stop list is verified. It is not a live vehicle map.
+Single-route and journey links retain their existing behavior.
