@@ -1,0 +1,101 @@
+# wayfinder · fix/hila-v5-arrival-identity-20261214 · 31db3c1755 · 562 tracked paths (synced 2026-12-21)
+
+.claude/  (8)
+  .claude/agents/  (7)
+.cursor/  (7)
+  .cursor/agents/  (6)
+  .cursor/commands/  (1)
+.env.example
+.git-blame-ignore-revs
+.github/  (3)
+  .github/workflows/  (3)
+.gitignore
+.mcp.json
+.npmrc
+.prettierignore
+.prettierrc
+.vscode/  (2)
+AGENTS.md
+CLAUDE.md
+CONTRIBUTING.md
+EVIDENCE_ARCHIVE.md
+ISRAEL.md
+LICENSE
+README.md
+components.json
+deploy/  (4)
+docs/  (21)
+  docs/superpowers/  (18)
+    docs/superpowers/plans/  (7)
+    docs/superpowers/specs/  (11)
+env-schema.json
+eslint.config.js
+israel-compat/  (14)
+  israel-compat/data/  (1)
+  israel-compat/tests/  (10)
+package-lock.json
+package.json
+scripts/  (2)
+src/  (476)
+  src/assets/  (8)
+    src/assets/images/  (5)
+    src/assets/styles/  (3)
+  src/components/  (192)
+    src/components/__tests__/  (10)
+    src/components/containers/  (7)
+    src/components/controls/  (2)
+    src/components/favorites/  (6)
+    src/components/icons/  (2)
+    src/components/map/  (17)
+    src/components/navigation/  (10)
+    src/components/notification/  (2)
+    src/components/oba/  (2)
+    src/components/ondemand/  (2)
+    src/components/routes/  (4)
+    src/components/schedule-for-stop/  (2)
+    src/components/search/  (7)
+    src/components/service-alerts/  (5)
+    src/components/stops/  (11)
+    src/components/surveys/  (9)
+    src/components/tabs/  (2)
+    src/components/trip-planner/  (18)
+    src/components/ui/  (63)
+  src/config/  (3)
+  src/lib/  (105)
+    src/lib/Insights/  (10)
+    src/lib/LocationButton/  (1)
+    src/lib/MapHelpers/  (5)
+    src/lib/Provider/  (3)
+    src/lib/Surveys/  (1)
+    src/lib/__tests__/  (17)
+    src/lib/metrics/  (2)
+    src/lib/onDemand/  (15)
+    src/lib/otp/  (6)
+    src/lib/server/  (4)
+    src/lib/utils/  (2)
+  src/locales/  (26)
+  src/routes/  (39)
+    src/routes/(map)/  (6)
+    src/routes/__tests__/  (2)
+    src/routes/api/  (24)
+    src/routes/compare/  (1)
+    src/routes/stops/  (4)
+  src/static/  (5)
+  src/stores/  (13)
+    src/stores/__tests__/  (5)
+  src/tests/  (80)
+    src/tests/api/  (12)
+    src/tests/config/  (2)
+    src/tests/fixtures/  (5)
+    src/tests/helpers/  (1)
+    src/tests/lib/  (47)
+    src/tests/mocks/  (3)
+    src/tests/routes/  (4)
+    src/tests/scripts/  (1)
+    src/tests/setup/  (1)
+static/  (1)
+svelte.config.js
+tailwind.config.js
+tsconfig.json
+vite.config.js
+vitest-setup.js
