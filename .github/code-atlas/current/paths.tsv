@@ -1,0 +1,562 @@
+path	size	category
+.claude/agents/code-reviewer.md	3985	תיעוד
+.claude/agents/code-simplifier.md	5244	תיעוד
+.claude/agents/comment-analyzer.md	5732	תיעוד
+.claude/agents/pr-test-analyzer.md	4988	תיעוד
+.claude/agents/silent-failure-hunter.md	7651	תיעוד
+.claude/agents/simplify.md	5675	תיעוד
+.claude/agents/type-design-analyzer.md	5367	תיעוד
+.claude/settings.json	263	משאבים ונכסים
+.cursor/agents/code-reviewer.md	3956	תיעוד
+.cursor/agents/code-simplifier.md	5244	תיעוד
+.cursor/agents/comment-analyzer.md	5732	תיעוד
+.cursor/agents/pr-test-analyzer.md	4988	תיעוד
+.cursor/agents/silent-failure-hunter.md	7651	תיעוד
+.cursor/agents/type-design-analyzer.md	5367	תיעוד
+.cursor/commands/review-my-code.md	54	תיעוד
+.env.example	4709	משאבים ונכסים
+.git-blame-ignore-revs	40	משאבים ונכסים
+.github/workflows/build.yml	2286	בנייה וכלים
+.github/workflows/evidence-hygiene-guard.yml	3799	בנייה וכלים
+.github/workflows/slack-board.yml	1494	בנייה וכלים
+.gitignore	1030	משאבים ונכסים
+.mcp.json	132	משאבים ונכסים
+.npmrc	19	משאבים ונכסים
+.prettierignore	312	משאבים ונכסים
+.prettierrc	276	משאבים ונכסים
+.vscode/launch.json	174	משאבים ונכסים
+.vscode/settings.json	55	משאבים ונכסים
+AGENTS.md	2241	תיעוד
+CLAUDE.md	8105	תיעוד
+CONTRIBUTING.md	3114	תיעוד
+EVIDENCE_ARCHIVE.md	1258	תיעוד
+ISRAEL.md	3157	תיעוד
+LICENSE	34523	משאבים ונכסים
+README.md	10740	תיעוד
+components.json	438	מסכים וממשק
+deploy/Caddyfile.fragment	243	משאבים ונכסים
+deploy/link-telegram.py	2710	מימוש
+deploy/redeploy-oracle.sh	1293	מימוש
+deploy/wayfinder-israel.service	595	שירותים וליבה
+docs/israel-bus-approach.md	974	תיעוד
+docs/israel-wayfinder-deep-links.md	4833	תיעוד
+docs/slack-contributor-board.md	11467	תיעוד
+docs/superpowers/plans/2026-05-16-umami-analytics-adapter.md	67282	תיעוד
+docs/superpowers/plans/2026-06-22-umami-analytics.md	18277	תיעוד
+docs/superpowers/plans/2026-07-22-arrival-departure-redesign.md	23789	תיעוד
+docs/superpowers/plans/2026-07-22-map-stop-deep-links.md	30471	תיעוד
+docs/superpowers/plans/2026-07-22-route-colored-vehicle-polylines.md	26183	תיעוד
+docs/superpowers/plans/2026-07-23-map-stop-selection.md	124206	תיעוד
+docs/superpowers/plans/2026-09-29-gtfs-flex-core.md	209356	תיעוד
+docs/superpowers/specs/2026-05-16-umami-analytics-adapter-design.md	14374	תיעוד
+docs/superpowers/specs/2026-06-22-umami-analytics-design.md	14078	תיעוד
+docs/superpowers/specs/2026-07-02-prometheus-metrics-design.md	4349	תיעוד
+docs/superpowers/specs/2026-07-16-stop-bottom-sheet-all-viewports-design.md	3110	תיעוד
+docs/superpowers/specs/2026-07-22-arrival-departure-redesign-design.md	8240	תיעוד
+docs/superpowers/specs/2026-07-22-collapsed-stop-list-design.md	4172	תיעוד
+docs/superpowers/specs/2026-07-22-map-stop-deep-links-design.md	11577	תיעוד
+docs/superpowers/specs/2026-07-22-route-colored-vehicle-polylines-design.md	12582	תיעוד
+docs/superpowers/specs/2026-07-23-map-stop-selection-design.md	38628	תיעוד
+docs/superpowers/specs/2026-08-07-survey-banner-design.md	15084	תיעוד
+docs/superpowers/specs/2026-09-29-gtfs-flex-core-design.md	34134	תיעוד
+env-schema.json	8764	מודלים וחוזים
+eslint.config.js	2142	מימוש
+israel-compat/data/IsraelStopCatalog.sqlite	8327168	משאבים ונכסים
+israel-compat/otp_adapter.py	12326	מימוש
+israel-compat/reverse_address.py	4418	מימוש
+israel-compat/server.py	32631	מימוש
+israel-compat/tests/browser-deeplink-gps-smoke.py	1812	בדיקות
+israel-compat/tests/browser-location-smoke.py	1423	בדיקות
+israel-compat/tests/browser-plan-smoke.py	4156	בדיקות
+israel-compat/tests/browser-smoke.py	1949	בדיקות
+israel-compat/tests/sdk-smoke.mjs	695	בדיקות
+israel-compat/tests/test_planning_time.py	6287	בדיקות
+israel-compat/tests/test_reverse_geocode.py	9560	בדיקות
+israel-compat/tests/test_server.py	11824	בדיקות
+israel-compat/tests/test_waypoint_planning.py	3921	בדיקות
+package-lock.json	309509	משאבים ונכסים
+package.json	2599	בנייה וכלים
+scripts/slack-board.mjs	14317	מימוש
+scripts/validate-env.js	6311	מימוש
+src/app.css	6446	משאבים ונכסים
+src/app.d.ts	795	מימוש
+src/app.html	390	משאבים ונכסים
+src/assets/images/modes/bus.svg	867	משאבים ונכסים
+src/assets/images/modes/ferry.svg	1303	משאבים ונכסים
+src/assets/images/modes/light-rail.svg	769	משאבים ונכסים
+src/assets/images/modes/person.svg	925	משאבים ונכסים
+src/assets/images/modes/train.svg	619	משאבים ונכסים
+src/assets/styles/arcgis-map.css	1330	משאבים ונכסים
+src/assets/styles/google-map.css	418	משאבים ונכסים
+src/assets/styles/leaflet-map.css	1796	משאבים ונכסים
+src/components/ArrivalDeparture.svelte	10297	מסכים וממשק
+src/components/DatePicker.svelte	5287	מסכים וממשק
+src/components/FullPageLoadingSpinner.svelte	798	מסכים וממשק
+src/components/LoadingSpinner.svelte	766	מסכים וממשק
+src/components/MapContainer.svelte	1067	מסכים וממשק
+src/components/MapExperience.svelte	29852	מסכים וממשק
+src/components/RouteBadge.svelte	2170	מסכים וממשק
+src/components/RouteItem.svelte	1360	מסכים וממשק
+src/components/Skeleton.svelte	179	מסכים וממשק
+src/components/StandalonePage.svelte	243	מסכים וממשק
+src/components/StopItem.svelte	536	מסכים וממשק
+src/components/__tests__/ArrivalDeparture.test.js	13146	בדיקות
+src/components/__tests__/FullPageLoadingSpinner.test.js	2083	בדיקות
+src/components/__tests__/LoadingSpinner.test.js	2412	בדיקות
+src/components/__tests__/MapExperience.test.js	24094	בדיקות
+src/components/__tests__/MapView.test.js	15048	בדיקות
+src/components/__tests__/RouteBadge.test.js	2985	בדיקות
+src/components/__tests__/RouteItem.test.js	13193	בדיקות
+src/components/__tests__/RouteLabels.test.js	7560	בדיקות
+src/components/__tests__/Skeleton.test.js	853	בדיקות
+src/components/__tests__/support/reactiveStop.svelte.js	384	בדיקות
+src/components/containers/Accordion.svelte	2047	מסכים וממשק
+src/components/containers/AccordionItem.svelte	2112	מסכים וממשק
+src/components/containers/SingleSelectAccordion.svelte	2126	מסכים וממשק
+src/components/containers/__tests__/Accordion.test.js	2141	בדיקות
+src/components/containers/__tests__/AccordionFixture.svelte	910	בדיקות
+src/components/containers/__tests__/SingleSelectAccordion.test.js	3424	בדיקות
+src/components/containers/__tests__/SingleSelectAccordionFixture.svelte	999	בדיקות
+src/components/controls/CompassArrow.svelte	1205	מסכים וממשק
+src/components/controls/__tests__/CompassArrow.test.js	3114	בדיקות
+src/components/favorites/FavoriteToggle.svelte	2338	מסכים וממשק
+src/components/favorites/FavoritesFloatingControl.svelte	2646	מסכים וממשק
+src/components/favorites/FavoritesList.svelte	3842	מסכים וממשק
+src/components/favorites/__tests__/FavoriteToggle.test.js	4969	בדיקות
+src/components/favorites/__tests__/FavoritesFloatingControl.test.js	6557	בדיקות
+src/components/favorites/__tests__/FavoritesList.test.js	4957	בדיקות
+src/components/icons/AppIcon.svelte	798	מסכים וממשק
+src/components/icons/__tests__/AppIcon.test.js	1107	בדיקות
+src/components/map/ContextMenuPopup.svelte	773	מסכים וממשק
+src/components/map/MapView.svelte	18094	מסכים וממשק
+src/components/map/OnDemandZonesLayer.svelte	5115	מסכים וממשק
+src/components/map/PopupContent.svelte	2285	מסכים וממשק
+src/components/map/RouteMap.svelte	7276	מסכים וממשק
+src/components/map/RoutePill.svelte	1387	מסכים וממשק
+src/components/map/StopMarker.svelte	9505	מסכים וממשק
+src/components/map/StopRoutesLayer.svelte	27579	מסכים וממשק
+src/components/map/VehiclePopupContent.svelte	5149	מסכים וממשק
+src/components/map/__tests__/OnDemandZonesLayer.test.js	7173	בדיקות
+src/components/map/__tests__/PopupContent.test.js	2523	בדיקות
+src/components/map/__tests__/RouteMap.test.js	6474	בדיקות
+src/components/map/__tests__/RoutePill.test.js	953	בדיקות
+src/components/map/__tests__/StopMarker.test.js	5291	בדיקות
+src/components/map/__tests__/StopRoutesLayer.test.js	34361	בדיקות
+src/components/map/__tests__/VehiclePopupContent.test.js	4532	בדיקות
+src/components/map/__tests__/support/layerBindings.svelte.js	538	בדיקות
+src/components/navigation/AlertsModal.svelte	1832	מסכים וממשק
+src/components/navigation/BottomSheet.svelte	4519	מסכים וממשק
+src/components/navigation/Header.svelte	9541	מסכים וממשק
+src/components/navigation/LanguageSwitcher/LanguageSwitcher.svelte	5673	מסכים וממשק
+src/components/navigation/LanguageSwitcher/__tests__/LanguageSwitcher.test.js	24255	בדיקות
+src/components/navigation/OverflowMenu.svelte	1570	מסכים וממשק
+src/components/navigation/__tests__/AlertsModal.test.js	11033	בדיקות
+src/components/navigation/__tests__/BottomSheet.test.js	5011	בדיקות
+src/components/navigation/__tests__/Header.test.js	6643	בדיקות
+src/components/navigation/__tests__/OverflowMenu.test.js	5679	בדיקות
+src/components/notification/Toast.svelte	2151	מסכים וממשק
+src/components/notification/__tests__/Toast.test.js	3718	בדיקות
+src/components/oba/TripDetailsPane.svelte	7583	מסכים וממשק
+src/components/oba/__tests__/TripDetailsPane.test.js	4210	בדיקות
+src/components/ondemand/OnDemandServiceSheet.svelte	11784	מסכים וממשק
+src/components/ondemand/__tests__/OnDemandServiceSheet.test.js	9814	בדיקות
+src/components/routes/RouteModal.svelte	4169	מסכים וממשק
+src/components/routes/ViewAllRoutesModal.svelte	3837	מסכים וממשק
+src/components/routes/__tests__/RouteModal.test.js	15979	בדיקות
+src/components/routes/__tests__/ViewAllRoutesModal.test.js	16893	בדיקות
+src/components/schedule-for-stop/RouteScheduleTable.svelte	6871	מסכים וממשק
+src/components/schedule-for-stop/__tests__/RouteScheduleTable.test.js	6713	בדיקות
+src/components/search/CollapsedSearchField.svelte	892	מסכים וממשק
+src/components/search/SearchField.svelte	2785	מסכים וממשק
+src/components/search/SearchPane.svelte	20578	מסכים וממשק
+src/components/search/SearchResultItem.svelte	933	מסכים וממשק
+src/components/search/__tests__/SearchField.test.js	16960	בדיקות
+src/components/search/__tests__/SearchPane.test.js	20249	בדיקות
+src/components/search/__tests__/SearchResultItem.test.js	11680	בדיקות
+src/components/service-alerts/ServiceAlertItem.svelte	2870	מסכים וממשק
+src/components/service-alerts/ServiceAlerts.svelte	7168	מסכים וממשק
+src/components/service-alerts/__tests__/ServiceAlertItem.test.js	4001	בדיקות
+src/components/service-alerts/__tests__/ServiceAlerts.test.js	3845	בדיקות
+src/components/service-alerts/serviceAlertsHelper.js	10164	מסכים וממשק
+src/components/stops/OnDemandStopCard.svelte	4144	מסכים וממשק
+src/components/stops/StopBottomSheet.svelte	5933	מסכים וממשק
+src/components/stops/StopPageHeader.svelte	2931	מסכים וממשק
+src/components/stops/StopPane.svelte	25480	מסכים וממשק
+src/components/stops/__tests__/OnDemandStopCard.test.js	4499	בדיקות
+src/components/stops/__tests__/StopBottomSheet.test.js	3954	בדיקות
+src/components/stops/__tests__/StopItem.test.js	6031	בדיקות
+src/components/stops/__tests__/StopPageHeader.test.js	9538	בדיקות
+src/components/stops/__tests__/StopPane.layover.test.js	9707	בדיקות
+src/components/stops/__tests__/StopPane.surveyBanner.test.js	8779	בדיקות
+src/components/stops/__tests__/StopPane.test.js	39918	בדיקות
+src/components/surveys/SurveyBanner.svelte	4748	מסכים וממשק
+src/components/surveys/SurveyForm.svelte	6522	מסכים וממשק
+src/components/surveys/SurveyLauncher.svelte	852	מסכים וממשק
+src/components/surveys/SurveyModal.svelte	1100	מסכים וממשק
+src/components/surveys/SurveyQuestion.svelte	4181	מסכים וממשק
+src/components/surveys/SurveySubmitted.svelte	634	מסכים וממשק
+src/components/surveys/__tests__/SurveyBanner.test.js	7495	בדיקות
+src/components/surveys/__tests__/SurveyModal.test.ts	5150	בדיקות
+src/components/surveys/__tests__/SurveyQuestion.test.js	2523	בדיקות
+src/components/tabs/TabContainer.svelte	222	מסכים וממשק
+src/components/tabs/TabLink.svelte	983	מסכים וממשק
+src/components/trip-planner/ClearRecentSearchesDialog.svelte	3341	מסכים וממשק
+src/components/trip-planner/ItineraryDetails.svelte	2498	מסכים וממשק
+src/components/trip-planner/ItineraryTab.svelte	2620	מסכים וממשק
+src/components/trip-planner/LegDetails.svelte	8584	מסכים וממשק
+src/components/trip-planner/OptionsPill.svelte	305	מסכים וממשק
+src/components/trip-planner/RecentTripsList.svelte	2531	מסכים וממשק
+src/components/trip-planner/TripOptionsModal.svelte	14770	מסכים וממשק
+src/components/trip-planner/TripPlan.svelte	26261	מסכים וממשק
+src/components/trip-planner/TripPlanModal.svelte	15841	מסכים וממשק
+src/components/trip-planner/TripPlanSearchField.svelte	3938	מסכים וממשק
+src/components/trip-planner/__tests__/RecentTripsList.test.js	10490	בדיקות
+src/components/trip-planner/__tests__/TripOptionsModal.test.js	7271	בדיקות
+src/components/trip-planner/__tests__/TripPlan.test.js	18008	בדיקות
+src/components/trip-planner/__tests__/TripPlanModal.test.js	18882	בדיקות
+src/components/trip-planner/__tests__/TripPlanPinMarker.test.js	1266	בדיקות
+src/components/trip-planner/__tests__/TripPlanSearchField.test.js	11608	בדיקות
+src/components/trip-planner/__tests__/TripPlanSwap.test.js	8166	בדיקות
+src/components/trip-planner/tripPlanPinMarker.svelte	1063	מסכים וממשק
+src/components/ui/button/button.svelte	3677	מסכים וממשק
+src/components/ui/button/index.ts	258	מסכים וממשק
+src/components/ui/calendar/calendar-caption.svelte	2516	מסכים וממשק
+src/components/ui/calendar/calendar-cell.svelte	545	מסכים וממשק
+src/components/ui/calendar/calendar-day.svelte	1423	מסכים וממשק
+src/components/ui/calendar/calendar-grid-body.svelte	325	מסכים וממשק
+src/components/ui/calendar/calendar-grid-head.svelte	325	מסכים וממשק
+src/components/ui/calendar/calendar-grid-row.svelte	331	מסכים וממשק
+src/components/ui/calendar/calendar-grid.svelte	360	מסכים וממשק
+src/components/ui/calendar/calendar-head-cell.svelte	413	מסכים וממשק
+src/components/ui/calendar/calendar-header.svelte	418	מסכים וממשק
+src/components/ui/calendar/calendar-heading.svelte	366	מסכים וממשק
+src/components/ui/calendar/calendar-month-select.svelte	1484	מסכים וממשק
+src/components/ui/calendar/calendar-month.svelte	411	מסכים וממשק
+src/components/ui/calendar/calendar-months.svelte	432	מסכים וממשק
+src/components/ui/calendar/calendar-nav.svelte	460	מסכים וממשק
+src/components/ui/calendar/calendar-next-button.svelte	883	מסכים וממשק
+src/components/ui/calendar/calendar-prev-button.svelte	880	מסכים וממשק
+src/components/ui/calendar/calendar-year-select.svelte	1455	מסכים וממשק
+src/components/ui/calendar/calendar.svelte	3423	מסכים וממשק
+src/components/ui/calendar/index.ts	1078	מסכים וממשק
+src/components/ui/checkbox/checkbox.svelte	1780	מסכים וממשק
+src/components/ui/checkbox/index.ts	79	מסכים וממשק
+src/components/ui/dialog/context.ts	414	מסכים וממשק
+src/components/ui/dialog/dialog-close.svelte	276	מסכים וממשק
+src/components/ui/dialog/dialog-content.svelte	1865	מסכים וממשק
+src/components/ui/dialog/dialog-description.svelte	447	מסכים וממשק
+src/components/ui/dialog/dialog-footer.svelte	889	מסכים וממשק
+src/components/ui/dialog/dialog-header.svelte	463	מסכים וממשק
+src/components/ui/dialog/dialog-overlay.svelte	570	מסכים וממשק
+src/components/ui/dialog/dialog-portal.svelte	190	מסכים וממשק
+src/components/ui/dialog/dialog-title.svelte	630	מסכים וממשק
+src/components/ui/dialog/dialog-trigger.svelte	282	מסכים וממשק
+src/components/ui/dialog/dialog.svelte	221	מסכים וממשק
+src/components/ui/dialog/index.ts	817	מסכים וממשק
+src/components/ui/input-group/index.ts	515	מסכים וממשק
+src/components/ui/input-group/input-group-addon.svelte	1913	מסכים וממשק
+src/components/ui/input-group/input-group-button.svelte	1188	מסכים וממשק
+src/components/ui/input-group/input-group-input.svelte	867	מסכים וממשק
+src/components/ui/input-group/input-group-text.svelte	520	מסכים וממשק
+src/components/ui/input-group/input-group-textarea.svelte	625	מסכים וממשק
+src/components/ui/input-group/input-group.svelte	1540	מסכים וממשק
+src/components/ui/input/index.ts	74	מסכים וממשק
+src/components/ui/input/input.svelte	2220	מסכים וממשק
+src/components/ui/popover/index.ts	670	מסכים וממשק
+src/components/ui/popover/popover-close.svelte	250	מסכים וממשק
+src/components/ui/popover/popover-content.svelte	2086	מסכים וממשק
+src/components/ui/popover/popover-description.svelte	446	מסכים וממשק
+src/components/ui/popover/popover-header.svelte	449	מסכים וממשק
+src/components/ui/popover/popover-portal.svelte	194	מסכים וממשק
+src/components/ui/popover/popover-title.svelte	425	מסכים וממשק
+src/components/ui/popover/popover-trigger.svelte	351	מסכים וממשק
+src/components/ui/popover/popover.svelte	225	מסכים וממשק
+src/components/ui/radio-group/index.ts	163	מסכים וממשק
+src/components/ui/radio-group/radio-group-item.svelte	1622	מסכים וממשק
+src/components/ui/radio-group/radio-group.svelte	411	מסכים וממשק
+src/components/ui/tabs/index.ts	383	מסכים וממשק
+src/components/ui/tabs/tabs-content.svelte	367	מסכים וממשק
+src/components/ui/tabs/tabs-list.svelte	1019	מסכים וממשק
+src/components/ui/tabs/tabs-trigger.svelte	1929	מסכים וממשק
+src/components/ui/tabs/tabs.svelte	409	מסכים וממשק
+src/components/ui/textarea/index.ts	80	מסכים וממשק
+src/components/ui/textarea/textarea.svelte	1056	מסכים וממשק
+src/config/calendarConfig.ts	1178	מימוש
+src/config/mapSource.js	90	מימוש
+src/config/routeConfig.js	1881	מימוש
+src/hooks.server.js	2526	מימוש
+src/lib/Insights/Insights.js	2954	מימוש
+src/lib/Insights/adapters/BaseAdapter.js	1925	מימוש
+src/lib/Insights/adapters/NoopAdapter.js	134	מימוש
+src/lib/Insights/adapters/PlausibleAdapter.js	799	מימוש
+src/lib/Insights/adapters/UmamiAdapter.js	4037	מימוש
+src/lib/Insights/createAdapter.js	414	מימוש
+src/lib/Insights/index.js	127	מימוש
+src/lib/Insights/insightsUtils.js	3287	מימוש
+src/lib/Insights/types.js	903	מודלים וחוזים
+src/lib/Insights/upstreamError.js	2084	מימוש
+src/lib/LocationButton/LocationButton.svelte	1113	משאבים ונכסים
+src/lib/MapHelpers/__tests__/generateVehicleIcon.custom-env.test.js	573	בדיקות
+src/lib/MapHelpers/__tests__/generateVehicleIcon.test.js	5357	בדיקות
+src/lib/MapHelpers/animateMarker.js	7307	מימוש
+src/lib/MapHelpers/generateVehicleIcon.js	5215	מימוש
+src/lib/MapHelpers/zoneGeometry.js	1611	מימוש
+src/lib/Provider/ArcGISMapProvider.svelte.js	34363	שירותים וליבה
+src/lib/Provider/GoogleMapProvider.svelte.js	32765	שירותים וליבה
+src/lib/Provider/OpenStreetMapProvider.svelte.js	41836	שירותים וליבה
+src/lib/Surveys/surveyUtils.js	5688	מימוש
+src/lib/__tests__/activeRoutes.test.js	19828	בדיקות
+src/lib/__tests__/agencyFilter.test.js	8140	בדיקות
+src/lib/__tests__/arrivalFiltering.test.js	15794	בדיקות
+src/lib/__tests__/boardingApproach.node.mjs	2423	בדיקות
+src/lib/__tests__/distanceUtils.test.js	11000	בדיקות
+src/lib/__tests__/favoriteNotifications.test.js	1320	בדיקות
+src/lib/__tests__/i18n.locale-init.test.js	1928	בדיקות
+src/lib/__tests__/i18n.test.js	6195	בדיקות
+src/lib/__tests__/mapFitPadding.test.js	3128	בדיקות
+src/lib/__tests__/mapStopUrl.test.js	395	בדיקות
+src/lib/__tests__/routeComparison.test.js	5460	בדיקות
+src/lib/__tests__/routeNotifications.test.js	2173	בדיקות
+src/lib/__tests__/routeUtils.test.js	9143	בדיקות
+src/lib/__tests__/scheduleForStop.test.js	3696	בדיקות
+src/lib/__tests__/tripDetailsUtils.test.js	5945	בדיקות
+src/lib/__tests__/urlState.test.js	12840	בדיקות
+src/lib/__tests__/vehicleUtils.test.js	31531	בדיקות
+src/lib/activeRoutes.js	9280	מימוש
+src/lib/agencyFilter.js	3033	מימוש
+src/lib/alerts.js	989	מימוש
+src/lib/arrivalFiltering.js	6493	מימוש
+src/lib/boardingApproach.js	4420	מימוש
+src/lib/colorUtils.js	10681	מימוש
+src/lib/colors.js	1296	מימוש
+src/lib/dateTimeFormat.js	15427	מימוש
+src/lib/dateTimeInput.ts	1267	מימוש
+src/lib/distanceUtils.js	5876	מימוש
+src/lib/favoriteNotifications.js	703	מימוש
+src/lib/geocoder.js	6164	מימוש
+src/lib/googleMaps.js	3489	מימוש
+src/lib/i18n.js	7543	מימוש
+src/lib/index.js	75	מימוש
+src/lib/keybinding.js	1315	מימוש
+src/lib/manifestUtils.js	623	מימוש
+src/lib/mapFitPadding.js	2316	מימוש
+src/lib/mapPanes.js	986	מימוש
+src/lib/mapProviderFactory.js	907	שירותים וליבה
+src/lib/mapStopUrl.js	323	מימוש
+src/lib/mathUtils.js	5406	מימוש
+src/lib/metrics/registry.js	2596	מימוש
+src/lib/metrics/server.js	1746	מימוש
+src/lib/obaSdk.js	765	מימוש
+src/lib/onDemand/availability.js	8546	מימוש
+src/lib/onDemand/bookingDeadline.js	8103	מימוש
+src/lib/onDemand/bookingResolution.js	3211	מימוש
+src/lib/onDemand/colors.js	1297	מימוש
+src/lib/onDemand/copy.js	3765	מימוש
+src/lib/onDemand/hours.js	3804	מימוש
+src/lib/onDemand/instants.js	1393	מימוש
+src/lib/onDemand/models.js	8311	מודלים וחוזים
+src/lib/onDemand/navigation.js	548	מימוש
+src/lib/onDemand/onDemandState.svelte.js	5381	מימוש
+src/lib/onDemand/params.js	3046	מימוש
+src/lib/onDemand/serverSupport.server.js	1773	מימוש
+src/lib/onDemand/serviceDetails.js	2094	שירותים וליבה
+src/lib/onDemand/upstream.server.js	4040	מימוש
+src/lib/onDemand/zones.js	1391	מימוש
+src/lib/otp/constants.js	1189	מימוש
+src/lib/otp/graphql.js	8410	מימוש
+src/lib/otp/index.js	1076	מימוש
+src/lib/otp/otpRequest.js	3630	מימוש
+src/lib/otp/otpUrlBuilder.js	4014	מימוש
+src/lib/otp/validators.js	4825	מימוש
+src/lib/otpServerCache.js	3657	מימוש
+src/lib/routeComparison.js	4275	מימוש
+src/lib/routeNotifications.js	1284	מימוש
+src/lib/routeUtils.js	3440	מימוש
+src/lib/scheduleForStop.ts	5140	מימוש
+src/lib/server/israelGeocoder.js	2072	מימוש
+src/lib/server/metrics.ts	775	מימוש
+src/lib/server/obaScheduleForStop.ts	2520	מימוש
+src/lib/server/tripHeadsigns.js	1700	מימוש
+src/lib/serverCache.js	7590	מימוש
+src/lib/sidecarConfig.js	4168	מימוש
+src/lib/systemTheme.js	831	מימוש
+src/lib/tripDetailsUtils.js	3874	מימוש
+src/lib/tripPlanUtils.js	3660	מימוש
+src/lib/types.js	7961	מודלים וחוזים
+src/lib/urlParams.js	2196	מימוש
+src/lib/urlState.js	9786	מימוש
+src/lib/urls.ts	1114	מימוש
+src/lib/utils.js	4822	מימוש
+src/lib/utils/shadcn.ts	370	מימוש
+src/lib/utils/user.js	539	מימוש
+src/lib/vehicleUtils.js	10825	מימוש
+src/locales/am.json	14239	משאבים ונכסים
+src/locales/ar.json	14098	משאבים ונכסים
+src/locales/en.json	13772	משאבים ונכסים
+src/locales/es.json	11055	משאבים ונכסים
+src/locales/fa.json	13726	משאבים ונכסים
+src/locales/fr.json	11407	משאבים ונכסים
+src/locales/he.json	15091	משאבים ונכסים
+src/locales/hi.json	17275	משאבים ונכסים
+src/locales/ht.json	10372	משאבים ונכסים
+src/locales/ja.json	11614	משאבים ונכסים
+src/locales/km.json	18259	משאבים ונכסים
+src/locales/ko.json	11210	משאבים ונכסים
+src/locales/lo.json	17846	משאבים ונכסים
+src/locales/om.json	11231	משאבים ונכסים
+src/locales/pa.json	16878	משאבים ונכסים
+src/locales/pl.json	11453	משאבים ונכסים
+src/locales/pt.json	11211	משאבים ונכסים
+src/locales/ru.json	15540	משאבים ונכסים
+src/locales/sm.json	11685	משאבים ונכסים
+src/locales/so.json	11343	משאבים ונכסים
+src/locales/ti.json	13870	משאבים ונכסים
+src/locales/tl.json	11545	משאבים ונכסים
+src/locales/uk.json	15297	משאבים ונכסים
+src/locales/vi.json	12208	משאבים ונכסים
+src/locales/zh-CN.json	10113	משאבים ונכסים
+src/locales/zh-TW.json	10182	משאבים ונכסים
+src/routes/(map)/+layout.svelte	397	משאבים ונכסים
+src/routes/(map)/+page.svelte	136	משאבים ונכסים
+src/routes/(map)/map/ondemand/[serviceId]/+page.server.js	613	שירותים וליבה
+src/routes/(map)/map/ondemand/[serviceId]/+page.svelte	856	שירותים וליבה
+src/routes/(map)/map/stops/[stopID]/+page.server.js	521	מימוש
+src/routes/(map)/map/stops/[stopID]/+page.svelte	765	משאבים ונכסים
+src/routes/+error.svelte	3634	משאבים ונכסים
+src/routes/+layout.svelte	2316	משאבים ונכסים
+src/routes/__tests__/error.test.js	8777	בדיקות
+src/routes/__tests__/layout.test.js	2928	בדיקות
+src/routes/api/events/+server.js	1530	שירותים וליבה
+src/routes/api/manifest/+server.js	1113	שירותים וליבה
+src/routes/api/oba/alerts/+server.js	2136	שירותים וליבה
+src/routes/api/oba/arrivals-and-departures-for-stop/[id]/+server.js	1129	שירותים וליבה
+src/routes/api/oba/geocode-location/+server.js	1528	שירותים וליבה
+src/routes/api/oba/ondemand/service/[id]/+server.js	467	שירותים וליבה
+src/routes/api/oba/ondemand/services-for-location/+server.js	439	שירותים וליבה
+src/routes/api/oba/place-suggestions/+server.js	1184	שירותים וליבה
+src/routes/api/oba/reverse-geocode/+server.js	1873	שירותים וליבה
+src/routes/api/oba/routes/+server.js	488	שירותים וליבה
+src/routes/api/oba/schedule-for-stop/[stopId]/+server.js	618	שירותים וליבה
+src/routes/api/oba/search/+server.js	2405	שירותים וליבה
+src/routes/api/oba/shape/[shapeId]/+server.js	282	שירותים וליבה
+src/routes/api/oba/stop/[stopID]/+server.js	275	שירותים וליבה
+src/routes/api/oba/stops-for-location/+server.js	770	שירותים וליבה
+src/routes/api/oba/stops-for-route/[routeId]/+server.js	246	שירותים וליבה
+src/routes/api/oba/surveys/+server.js	1020	שירותים וליבה
+src/routes/api/oba/surveys/submit-survey/+server.js	1018	שירותים וליבה
+src/routes/api/oba/surveys/update-survey/[id]/+server.js	1050	שירותים וליבה
+src/routes/api/oba/trip-details/[tripId]/+server.js	764	שירותים וליבה
+src/routes/api/oba/trip/[tripId]/+server.js	223	שירותים וליבה
+src/routes/api/oba/trips-for-route/[routeId]/+server.js	471	שירותים וליבה
+src/routes/api/otp/plan/+server.js	5935	שירותים וליבה
+src/routes/api/regions/+server.js	343	שירותים וליבה
+src/routes/compare/+page.svelte	3612	משאבים ונכסים
+src/routes/stops/[stopID]/+page.server.js	967	מימוש
+src/routes/stops/[stopID]/+page.svelte	1782	משאבים ונכסים
+src/routes/stops/[stopID]/schedule/+page.server.ts	1136	מימוש
+src/routes/stops/[stopID]/schedule/+page.svelte	5839	משאבים ונכסים
+src/static/android-chrome-192x192.png	9318	משאבים ונכסים
+src/static/android-chrome-512x512.png	23810	משאבים ונכסים
+src/static/apple-touch-icon.png	8435	משאבים ונכסים
+src/static/favicon-16x16.png	637	משאבים ונכסים
+src/static/favicon-32x32.png	1359	משאבים ונכסים
+src/stores/__tests__/clearRecentSearchesDialogStore.test.js	1095	בדיקות
+src/stores/__tests__/favoritesStore.test.js	6859	בדיקות
+src/stores/__tests__/notificationStore.test.js	3382	בדיקות
+src/stores/__tests__/recentTripsStore.test.js	4749	בדיקות
+src/stores/__tests__/tripOptionsStore.test.js	3265	בדיקות
+src/stores/clearRecentSearchesDialogStore.js	557	שירותים וליבה
+src/stores/favoritesStore.js	4830	שירותים וליבה
+src/stores/mapStore.js	86	שירותים וליבה
+src/stores/notificationStore.js	2983	שירותים וליבה
+src/stores/recentTripsStore.js	3249	שירותים וליבה
+src/stores/surveyStore.js	972	שירותים וליבה
+src/stores/tripOptionsStore.js	5703	שירותים וליבה
+src/stores/userLocationStore.js	169	שירותים וליבה
+src/tests/OptionsPill.test.js	1708	בדיקות
+src/tests/TabContainer.test.js	884	בדיקות
+src/tests/TabLink.test.js	3401	בדיקות
+src/tests/api/alerts.test.js	5646	בדיקות
+src/tests/api/events.test.js	7470	בדיקות
+src/tests/api/manifest.test.js	5451	בדיקות
+src/tests/api/ondemand.test.js	3240	בדיקות
+src/tests/api/otp-plan.test.js	30066	בדיקות
+src/tests/api/reverse-geocode.test.js	3764	בדיקות
+src/tests/api/schedule-for-stop.test.js	13002	בדיקות
+src/tests/api/search.test.js	3216	בדיקות
+src/tests/api/stops-for-location.test.js	7199	בדיקות
+src/tests/api/submit-survey.test.js	1618	בדיקות
+src/tests/api/surveys.test.js	2824	בדיקות
+src/tests/api/update-survey.test.js	1652	בדיקות
+src/tests/config/calendarConfig.test.js	2824	בדיקות
+src/tests/config/routeConfig.test.js	1530	בדיקות
+src/tests/fixtures/TabContainerFixture.svelte	212	בדיקות
+src/tests/fixtures/TabLinkFixture.svelte	200	בדיקות
+src/tests/fixtures/flex-booking-vectors.json	20601	בדיקות
+src/tests/fixtures/obaData.js	19913	בדיקות
+src/tests/fixtures/onDemand.js	2841	בדיקות
+src/tests/helpers/test-utils.js	5866	בדיקות
+src/tests/hooks.server.test.js	13006	בדיקות
+src/tests/lib/ArcGISMapProvider.test.js	23470	בדיקות
+src/tests/lib/GoogleMapProvider.test.js	28291	בדיקות
+src/tests/lib/Insights/Insights.test.js	8774	בדיקות
+src/tests/lib/Insights/adapters/BaseAdapter.test.js	2548	בדיקות
+src/tests/lib/Insights/adapters/NoopAdapter.test.js	565	בדיקות
+src/tests/lib/Insights/adapters/PlausibleAdapter.test.js	7449	בדיקות
+src/tests/lib/Insights/adapters/UmamiAdapter.test.js	14651	בדיקות
+src/tests/lib/Insights/createAdapter.test.js	1757	בדיקות
+src/tests/lib/Insights/insightsUtils.test.js	3646	בדיקות
+src/tests/lib/Insights/upstreamError.test.js	3393	בדיקות
+src/tests/lib/MapHelpers/zoneGeometry.test.js	1478	בדיקות
+src/tests/lib/OpenStreetMapProvider.test.js	39389	בדיקות
+src/tests/lib/animateMarker.test.js	6178	בדיקות
+src/tests/lib/colorUtils.test.js	20799	בדיקות
+src/tests/lib/dateTimeFormat.test.js	21111	בדיקות
+src/tests/lib/dateTimeInput.test.js	2668	בדיקות
+src/tests/lib/geocoder.test.js	8585	בדיקות
+src/tests/lib/keybinding.test.js	4085	בדיקות
+src/tests/lib/mapProviderFactory.test.js	1407	בדיקות
+src/tests/lib/mathUtils.test.js	14093	בדיקות
+src/tests/lib/metrics/registry.test.js	2666	בדיקות
+src/tests/lib/metrics/server.test.js	2329	בדיקות
+src/tests/lib/obaSdk.test.js	3736	בדיקות
+src/tests/lib/onDemand/availability.test.js	7731	בדיקות
+src/tests/lib/onDemand/bookingDeadline.test.js	3983	בדיקות
+src/tests/lib/onDemand/copy.test.js	2868	בדיקות
+src/tests/lib/onDemand/hours.test.js	3021	בדיקות
+src/tests/lib/onDemand/instants.test.js	1324	בדיקות
+src/tests/lib/onDemand/models.test.js	4636	בדיקות
+src/tests/lib/onDemand/onDemandState.test.js	4469	בדיקות
+src/tests/lib/onDemand/params.test.js	4091	בדיקות
+src/tests/lib/onDemand/serviceDetails.test.js	1990	בדיקות
+src/tests/lib/onDemand/upstream.server.test.js	7667	בדיקות
+src/tests/lib/onDemand/zones.test.js	2096	בדיקות
+src/tests/lib/otp/otpRequest.test.js	8970	בדיקות
+src/tests/lib/otp/otpUrlBuilder.test.js	8971	בדיקות
+src/tests/lib/otp/validators.test.js	8112	בדיקות
+src/tests/lib/otpServerCache.test.js	10778	בדיקות
+src/tests/lib/serverCache.test.js	21459	בדיקות
+src/tests/lib/serviceAlerts.test.js	10419	בדיקות
+src/tests/lib/sidecarConfig.test.js	7782	בדיקות
+src/tests/lib/surveysUtils.test.js	11777	בדיקות
+src/tests/lib/tripPlanUtils.test.js	5488	בדיקות
+src/tests/lib/urlParams.test.js	13927	בדיקות
+src/tests/lib/urls.test.js	3642	בדיקות
+src/tests/lib/utils.test.js	7984	בדיקות
+src/tests/lib/utils/user.test.js	2215	בדיקות
+src/tests/mocks/LucideStub.svelte	216	בדיקות
+src/tests/mocks/handlers.js	22193	בדיקות
+src/tests/mocks/mapProviders.js	6896	בדיקות
+src/tests/routes/mapOnDemandLoad.test.js	1253	בדיקות
+src/tests/routes/mapStopLoad.test.js	841	בדיקות
+src/tests/routes/stopScheduleLoad.test.js	3753	בדיקות
+src/tests/routes/stopSchedulePage.test.js	10795	בדיקות
+src/tests/scripts/validate-env.test.js	5364	בדיקות
+src/tests/setup/msw-server.js	608	בדיקות
+src/vitest.d.ts	199	מימוש
+static/favicon.png	1359	משאבים ונכסים
+svelte.config.js	531	מימוש
+tailwind.config.js	1206	מימוש
+tsconfig.json	114	משאבים ונכסים
+vite.config.js	1113	מימוש
+vitest-setup.js	4257	מימוש
