@@ -1,32 +1,33 @@
-# wayfinder · מפת תיקיות מימוש חיה (feature/israel-wayfinder-live-parity-20261213)
+# wayfinder · מפת תיקיות מימוש חיה (upstream-sync/wayfinder-20261222)
 
-[חזרה ל־CODE_ATLAS](../../../CODE_ATLAS.md) · ענף `feature/israel-wayfinder-live-parity-20261213` · גרסה `e2d7a5e071` · סונכרן `2026-12-21`
+[חזרה ל־CODE_ATLAS](../../../CODE_ATLAS.md) · ענף `upstream-sync/wayfinder-20261222` · גרסה `39f4b96efc` · סונכרן `2026-12-22`
 
 | תיקייה | קובצי קוד | תחומים | דוגמה |
 |---|---:|---|---|
-| `src/lib` | 39 | מודלים וחוזים · מימוש · שירותים וליבה | `src/lib/activeRoutes.js` |
-| `src/tests/lib` | 21 | בדיקות | `src/tests/lib/ArcGISMapProvider.test.js` |
+| `src/lib` | 40 | מודלים וחוזים · מימוש · שירותים וליבה | `src/lib/activeRoutes.js` |
+| `src/tests/lib` | 22 | בדיקות | `src/tests/lib/ArcGISMapProvider.test.js` |
 | `src/lib/__tests__` | 17 | בדיקות | `src/lib/__tests__/activeRoutes.test.js` |
 | `src/lib/onDemand` | 15 | מודלים וחוזים · מימוש · שירותים וליבה | `src/lib/onDemand/availability.js` |
-| `src/tests/api` | 12 | בדיקות | `src/tests/api/alerts.test.js` |
+| `src/tests/api` | 14 | בדיקות | `src/tests/api/alerts.test.js` |
+| `src/components/trip-planner/__tests__` | 13 | בדיקות | `src/components/trip-planner/__tests__/ItineraryTab.test.ts` |
 | `israel-compat/tests` | 11 | בדיקות | `israel-compat/tests/browser-deeplink-gps-smoke.py` |
 | `src/tests/lib/onDemand` | 11 | בדיקות | `src/tests/lib/onDemand/availability.test.js` |
 | `src/components/__tests__` | 9 | בדיקות | `src/components/__tests__/ArrivalDeparture.test.js` |
-| `src/stores` | 8 | שירותים וליבה | `src/stores/clearRecentSearchesDialogStore.js` |
-| `src/components/map/__tests__` | 7 | בדיקות | `src/components/map/__tests__/OnDemandZonesLayer.test.js` |
+| `src/stores` | 9 | שירותים וליבה | `src/stores/clearRecentSearchesDialogStore.js` |
+| `src/components/map/__tests__` | 8 | בדיקות | `src/components/map/__tests__/OnDemandZonesLayer.test.js` |
 | `src/components/stops/__tests__` | 7 | בדיקות | `src/components/stops/__tests__/OnDemandStopCard.test.js` |
-| `src/components/trip-planner/__tests__` | 7 | בדיקות | `src/components/trip-planner/__tests__/RecentTripsList.test.js` |
 | `src/lib/Insights` | 6 | מודלים וחוזים · מימוש | `src/lib/Insights/Insights.js` |
 | `src/lib/otp` | 6 | מימוש | `src/lib/otp/constants.js` |
+| `src/stores/__tests__` | 6 | בדיקות | `src/stores/__tests__/clearRecentSearchesDialogStore.test.js` |
+| `src/tests/routes` | 6 | בדיקות | `src/tests/routes/mapOnDemandLoad.test.js` |
 | `.` | 5 | מימוש | `eslint.config.js` |
-| `src/stores/__tests__` | 5 | בדיקות | `src/stores/__tests__/clearRecentSearchesDialogStore.test.js` |
-| `src/components/navigation/__tests__` | 4 | בדיקות | `src/components/navigation/__tests__/AlertsModal.test.js` |
+| `src/components/navigation/__tests__` | 5 | בדיקות | `src/components/navigation/__tests__/AlertsModal.test.js` |
+| `src/tests/lib/Insights` | 5 | בדיקות | `src/tests/lib/Insights/Insights.test.js` |
 | `src/lib/Insights/adapters` | 4 | מימוש | `src/lib/Insights/adapters/BaseAdapter.js` |
 | `src/lib/server` | 4 | מימוש | `src/lib/server/israelGeocoder.js` |
 | `src/tests` | 4 | בדיקות | `src/tests/OptionsPill.test.js` |
-| `src/tests/lib/Insights` | 4 | בדיקות | `src/tests/lib/Insights/Insights.test.js` |
 | `src/tests/lib/Insights/adapters` | 4 | בדיקות | `src/tests/lib/Insights/adapters/BaseAdapter.test.js` |
-| `src/tests/routes` | 4 | בדיקות | `src/tests/routes/mapOnDemandLoad.test.js` |
+| `src/tests/lib/otp` | 4 | בדיקות | `src/tests/lib/otp/graphql.test.ts` |
 | `israel-compat` | 3 | מימוש | `israel-compat/otp_adapter.py` |
 | `src` | 3 | מימוש | `src/app.d.ts` |
 | `src/components/favorites/__tests__` | 3 | בדיקות | `src/components/favorites/__tests__/FavoriteToggle.test.js` |
@@ -35,12 +36,12 @@
 | `src/config` | 3 | מימוש | `src/config/calendarConfig.ts` |
 | `src/lib/MapHelpers` | 3 | מימוש | `src/lib/MapHelpers/animateMarker.js` |
 | `src/lib/Provider` | 3 | שירותים וליבה | `src/lib/Provider/ArcGISMapProvider.svelte.js` |
-| `src/tests/lib/otp` | 3 | בדיקות | `src/tests/lib/otp/otpRequest.test.js` |
 | `deploy` | 2 | מימוש | `deploy/link-telegram.py` |
 | `scripts` | 2 | מימוש | `scripts/slack-board.mjs` |
 | `src/components/containers/__tests__` | 2 | בדיקות | `src/components/containers/__tests__/Accordion.test.js` |
 | `src/components/routes/__tests__` | 2 | בדיקות | `src/components/routes/__tests__/RouteModal.test.js` |
 | `src/components/service-alerts/__tests__` | 2 | בדיקות | `src/components/service-alerts/__tests__/ServiceAlertItem.test.js` |
+| `src/components/trip-planner` | 2 | מסכים וממשק | `src/components/trip-planner/legModeIcon.ts` |
 | `src/components/ui/dialog` | 2 | מסכים וממשק | `src/components/ui/dialog/context.ts` |
 | `src/lib/MapHelpers/__tests__` | 2 | בדיקות | `src/lib/MapHelpers/__tests__/generateVehicleIcon.custom-env.test.js` |
 | `src/lib/metrics` | 2 | מימוש | `src/lib/metrics/registry.js` |
@@ -61,14 +62,17 @@
 | `src/components/schedule-for-stop/__tests__` | 1 | בדיקות | `src/components/schedule-for-stop/__tests__/RouteScheduleTable.test.js` |
 | `src/components/service-alerts` | 1 | מסכים וממשק | `src/components/service-alerts/serviceAlertsHelper.js` |
 | `src/components/ui/button` | 1 | מסכים וממשק | `src/components/ui/button/index.ts` |
+| `src/components/ui/button-group` | 1 | מסכים וממשק | `src/components/ui/button-group/index.ts` |
 | `src/components/ui/calendar` | 1 | מסכים וממשק | `src/components/ui/calendar/index.ts` |
 | `src/components/ui/checkbox` | 1 | מסכים וממשק | `src/components/ui/checkbox/index.ts` |
 | `src/components/ui/input` | 1 | מסכים וממשק | `src/components/ui/input/index.ts` |
 | `src/components/ui/input-group` | 1 | מסכים וממשק | `src/components/ui/input-group/index.ts` |
 | `src/components/ui/popover` | 1 | מסכים וממשק | `src/components/ui/popover/index.ts` |
 | `src/components/ui/radio-group` | 1 | מסכים וממשק | `src/components/ui/radio-group/index.ts` |
+| `src/components/ui/separator` | 1 | מסכים וממשק | `src/components/ui/separator/index.ts` |
 | `src/components/ui/tabs` | 1 | מסכים וממשק | `src/components/ui/tabs/index.ts` |
 | `src/components/ui/textarea` | 1 | מסכים וממשק | `src/components/ui/textarea/index.ts` |
+| `src/lib/LocationButton/__tests__` | 1 | בדיקות | `src/lib/LocationButton/__tests__/LocationButton.test.ts` |
 | `src/lib/Surveys` | 1 | מימוש | `src/lib/Surveys/surveyUtils.js` |
 | `src/routes/(map)/map/ondemand/[serviceId]` | 1 | שירותים וליבה | `src/routes/(map)/map/ondemand/[serviceId]/+page.server.js` |
 | `src/routes/(map)/map/stops/[stopID]` | 1 | מימוש | `src/routes/(map)/map/stops/[stopID]/+page.server.js` |

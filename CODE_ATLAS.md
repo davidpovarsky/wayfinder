@@ -1,14 +1,14 @@
 # wayfinder · מפת קוד וקטלוג מאגר
 
 <!-- code-atlas-live-sync-20261221 -->
-## קטלוג חי לענף הנוכחי (`feature/israel-wayfinder-live-parity-20261213`)
+## קטלוג חי לענף הנוכחי (`upstream-sync/wayfinder-20261222`)
 
-- **מאגר:** `davidpovarsky/wayfinder` · **ענף:** `feature/israel-wayfinder-live-parity-20261213` · **בסיס מסונכרן:** `e2d7a5e07112` · **תאריך סנכרון:** `2026-12-21`
-- **סה״כ נתיבים במעקב (אחרי ניקיון):** `563` · **תיקיות קוד:** `99`
+- **מאגר:** `davidpovarsky/wayfinder` · **ענף:** `upstream-sync/wayfinder-20261222` · **בסיס מסונכרן:** `39f4b96efc26` · **תאריך סנכרון:** `2026-12-22`
+- **סה״כ נתיבים במעקב (אחרי ניקיון):** `592` · **תיקיות קוד:** `103`
 - **קבצי הקטלוג החי:** [תיקיות מימוש](.github/code-atlas/current/MODULES.md) · [עץ מלא](.github/code-atlas/current/TREE.txt) · [מפתח נתיבים](.github/code-atlas/current/paths.tsv) · [הצהרות קוד](.github/code-atlas/current/symbols.tsv)
 - **כללי נקיות וראיות:** [`EVIDENCE_ARCHIVE.md`](EVIDENCE_ARCHIVE.md) · [`.github/workflows/evidence-hygiene-guard.yml`](.github/workflows/evidence-hygiene-guard.yml)
 
-### עץ ברמה העליונה (feature/israel-wayfinder-live-parity-20261213)
+### עץ ברמה העליונה (upstream-sync/wayfinder-20261222)
 
 ```text
   .claude/  (8)
@@ -24,6 +24,7 @@
   .vscode/  (2)
   AGENTS.md
   CLAUDE.md
+  CODE_ATLAS.md
   CONTRIBUTING.md
   EVIDENCE_ARCHIVE.md
   ISRAEL.md
@@ -38,7 +39,7 @@
   package-lock.json
   package.json
   scripts/  (2)
-  src/  (476)
+  src/  (504)
   static/  (1)
   svelte.config.js
   tailwind.config.js
@@ -47,16 +48,16 @@
   vitest-setup.js
 ```
 
-### התפלגות נתיבים (feature/israel-wayfinder-live-parity-20261213)
+### התפלגות נתיבים (upstream-sync/wayfinder-20261222)
 
 | סוג משוער | כמות | דוגמאות |
 |---|---:|---|
-| בדיקות | 177 | `israel-compat/tests/browser-deeplink-gps-smoke.py` · `israel-compat/tests/browser-location-smoke.py` |
-| מסכים וממשק | 133 | `components.json` · `src/components/ArrivalDeparture.svelte` |
-| מימוש | 98 | `deploy/link-telegram.py` · `deploy/redeploy-oracle.sh` |
+| בדיקות | 194 | `israel-compat/tests/browser-deeplink-gps-smoke.py` · `israel-compat/tests/browser-location-smoke.py` |
+| מסכים וממשק | 142 | `components.json` · `src/components/ArrivalDeparture.svelte` |
+| מימוש | 99 | `deploy/link-telegram.py` · `deploy/redeploy-oracle.sh` |
 | משאבים ונכסים | 66 | `.claude/settings.json` · `.env.example` |
-| תיעוד | 41 | `.claude/agents/code-reviewer.md` · `.claude/agents/code-simplifier.md` |
-| שירותים וליבה | 40 | `deploy/wayfinder-israel.service` · `src/lib/Provider/ArcGISMapProvider.svelte.js` |
+| תיעוד | 42 | `.claude/agents/code-reviewer.md` · `.claude/agents/code-simplifier.md` |
+| שירותים וליבה | 41 | `deploy/wayfinder-israel.service` · `src/lib/Provider/ArcGISMapProvider.svelte.js` |
 | בנייה וכלים | 4 | `.github/workflows/build.yml` · `.github/workflows/evidence-hygiene-guard.yml` |
 | מודלים וחוזים | 4 | `env-schema.json` · `src/lib/Insights/types.js` |
 <!-- /code-atlas-live-sync-20261221 -->
