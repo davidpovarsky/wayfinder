@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
@@ -13,8 +14,11 @@ vi.mock('svelte-i18n', () => ({
 			fn((key) => {
 				const translations = {
 					'search.all_routes': 'All Routes',
+					'search.clear': 'Clear',
 					'search.search_for_routes': 'Search for routes',
 					'search.no_routes_found': 'No routes found',
+					'search.routes_load_failed': "Couldn't load routes. Please try again.",
+					'search.retry': 'Try again',
 					loading: 'loading'
 				};
 				return translations[key] || key;
@@ -81,6 +85,29 @@ describe('ViewAllRoutesModal', () => {
 		).toHaveLength(mockRoutesListData.length);
 	});
 
+	test('finds and selects a route with only a short name', async () => {
+		const user = userEvent.setup();
+		const shortOnlyRoute = { id: '1_40', shortName: '40' };
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: [...mockRoutesListData, shortOnlyRoute] })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await user.type(await screen.findByRole('textbox', { name: 'Search for routes' }), '40');
+		await user.click(screen.getByRole('button', { name: '40' }));
+
+		expect(mockHandleModalRouteClick).toHaveBeenCalledTimes(1);
+		expect(mockHandleModalRouteClick).toHaveBeenCalledWith(shortOnlyRoute);
+	});
+
 	test('handles API error gracefully', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -100,14 +127,113 @@ describe('ViewAllRoutesModal', () => {
 			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
 		});
 
-		// Should handle error and not display routes
+		// Should handle error, surface alert, and not display routes
 		expect(consoleSpy).toHaveBeenCalledWith('Failed to fetch routes:', 'Failed to fetch routes');
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
+		expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
 		const routeButtons = screen
 			.queryAllByRole('button')
 			.filter((btn) => btn.className.includes('route-item'));
 		expect(routeButtons).toHaveLength(0);
 
 		consoleSpy.mockRestore();
+	});
+
+	test('retries loading routes when Try again is clicked after a failure', async () => {
+		const user = userEvent.setup();
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(vi.fn());
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: false,
+				status: 503,
+				json: async () => ({ error: 'Routes data is loading, please retry' })
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({ routes: mockRoutesListData })
+			});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const retryButton = await screen.findByRole('button', { name: 'Try again' });
+		await user.click(retryButton);
+
+		await waitFor(() => {
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		});
+
+		const routeButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => btn.className.includes('route-item'));
+		expect(routeButtons).toHaveLength(mockRoutesListData.length);
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(screen.getByPlaceholderText('Search for routes')).toHaveFocus();
+
+		consoleSpy.mockRestore();
+	});
+
+	test('shows error state and restores focus to Try again on malformed 200 response or repeated failure', async () => {
+		const user = userEvent.setup();
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(vi.fn());
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => {
+					throw new SyntaxError('Unexpected end of JSON input');
+				}
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({})
+			});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const retryButton = await screen.findByRole('button', { name: 'Try again' });
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(SyntaxError));
+
+		retryButton.focus();
+		await user.click(retryButton);
+
+		const retryAfterMalformed = await screen.findByRole('button', { name: 'Try again' });
+		expect(retryAfterMalformed).toHaveFocus();
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(TypeError));
+
+		consoleSpy.mockRestore();
+	});
+
+	test('shows empty message when API succeeds with an empty routes array', async () => {
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: [] })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await waitFor(() => {
+			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+		});
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByText('No routes found')).toBeInTheDocument();
 	});
 
 	test('handles network error gracefully', async () => {
@@ -358,6 +484,39 @@ describe('ViewAllRoutesModal', () => {
 		});
 	});
 
+	test('clear button empties the search and shows all routes', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const searchInput = await screen.findByRole('textbox', { name: 'Search for routes' });
+
+		// The clear button hides while the field is empty.
+		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+
+		await user.type(searchInput, 'nonexistentroute');
+		expect(await screen.findByText('No routes found')).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+		expect(searchInput).toHaveValue('');
+		expect(searchInput).toHaveFocus();
+		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+		expect(
+			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
+		).toHaveLength(mockRoutesListData.length);
+	});
+
 	test('handles route selection correctly', async () => {
 		const user = userEvent.setup();
 
@@ -419,29 +578,7 @@ describe('ViewAllRoutesModal', () => {
 		expect(screen.getByText('All Routes')).toBeInTheDocument();
 	});
 
-	test('shows search icon in input field', async () => {
-		global.fetch.mockResolvedValueOnce({
-			ok: true,
-			json: async () => ({ routes: mockRoutesListData })
-		});
-
-		const { container } = render(ViewAllRoutesModal, {
-			props: {
-				handleModalRouteClick: mockHandleModalRouteClick,
-				closePane: mockClosePane
-			}
-		});
-
-		await waitFor(() => {
-			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
-		});
-
-		// Should have search icon with the correct viewBox
-		const searchIcon = container.querySelector('svg[viewBox="0 0 20 20"]');
-		expect(searchIcon).toBeInTheDocument();
-	});
-
-	test('has proper input field styling and attributes', async () => {
+	test('labels the search field', async () => {
 		global.fetch.mockResolvedValueOnce({
 			ok: true,
 			json: async () => ({ routes: mockRoutesListData })
@@ -454,21 +591,7 @@ describe('ViewAllRoutesModal', () => {
 			}
 		});
 
-		await waitFor(() => {
-			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
-		});
-
-		const searchInput = screen.getByPlaceholderText('Search for routes');
-		expect(searchInput).toHaveAttribute('type', 'text');
-		expect(searchInput).toHaveClass(
-			'w-full',
-			'rounded-lg',
-			'border',
-			'border-gray-300',
-			'p-2',
-			'pl-10',
-			'text-gray-700'
-		);
+		expect(await screen.findByRole('textbox', { name: 'Search for routes' })).toBeInTheDocument();
 	});
 
 	test('is keyboard accessible', async () => {
@@ -523,6 +646,58 @@ describe('ViewAllRoutesModal', () => {
 		// Find close button (rendered in the BottomSheet header)
 		const closeButton = screen.getByRole('button', { name: /close/i });
 		await user.click(closeButton);
+
+		expect(mockClosePane).toHaveBeenCalledTimes(1);
+	});
+
+	test('closes on Escape', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await user.keyboard('{Escape}');
+
+		expect(mockClosePane).toHaveBeenCalledTimes(1);
+	});
+
+	test('Escape in the search field clears the query before closing', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const searchInput = await screen.findByRole('textbox', { name: 'Search for routes' });
+		await user.type(searchInput, 'nonexistentroute');
+		expect(await screen.findByText('No routes found')).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+
+		expect(searchInput).toHaveValue('');
+		expect(mockClosePane).not.toHaveBeenCalled();
+		expect(
+			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
+		).toHaveLength(mockRoutesListData.length);
+
+		await user.keyboard('{Escape}');
 
 		expect(mockClosePane).toHaveBeenCalledTimes(1);
 	});

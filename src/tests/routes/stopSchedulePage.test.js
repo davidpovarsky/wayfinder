@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
@@ -78,6 +79,7 @@ function renderPage(stopRouteSchedules, routes) {
 			data: {
 				schedules: getRouteSchedules(
 					scheduleForStop(stopRouteSchedules, routes),
+					dateToServiceDay(new Date()),
 					env.PUBLIC_OBA_TIMEZONE
 				),
 				serviceDay: dateToServiceDay(new Date()),
@@ -213,6 +215,26 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(await screen.findByText('8 - Downtown')).toBeInTheDocument();
 	});
 
+	test("keeps a picked date's trips after midnight at the end of its table", async () => {
+		const user = userEvent.setup();
+		const downtown = routeSchedule('Downtown');
+		// 12:23am in Los Angeles on the morning after the picked date
+		downtown.stopRouteDirectionSchedules[0].scheduleStopTimes[0].arrivalTime =
+			Temporal.PlainDate.from(dateToServiceDay(otherDate))
+				.add({ days: 1 })
+				.toZonedDateTime({ plainTime: '00:23', timeZone: 'America/Los_Angeles' }).epochMilliseconds;
+		fetchMock.mockResolvedValueOnce(scheduleResponse([downtown]));
+
+		renderPage([routeSchedule('Capitol Hill')]);
+		await selectDate(user, otherDate);
+		await user.click(await screen.findByRole('button', { name: '8 - Downtown' }));
+
+		expect(
+			screen.getByRole('rowheader', { name: 'schedule_for_stop.after_midnight' })
+		).toBeInTheDocument();
+		expect(screen.getByTitle('Full Time: 0:23')).toBeInTheDocument();
+	});
+
 	test("dims the previous date's schedules while another date loads", async () => {
 		const user = userEvent.setup();
 		const resolveOtherDate = pendingFetch();
@@ -316,5 +338,104 @@ describe('/stops/[stopID]/schedule', () => {
 
 		expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
 		expect(console.error).not.toHaveBeenCalled();
+	});
+
+	test('resets Expand All toggle across empty-schedule dates and expands remounted routes in one click', async () => {
+		const user = userEvent.setup();
+		fetchMock
+			.mockResolvedValueOnce(scheduleResponse([]))
+			.mockResolvedValueOnce(
+				scheduleResponse([routeSchedule('Downtown'), routeSchedule('University District')])
+			);
+
+		renderPage([routeSchedule('Capitol Hill')]);
+
+		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
+		await user.click(toggleButton);
+		expect(screen.getByRole('button', { name: '8 - Capitol Hill' })).toHaveAttribute(
+			'aria-expanded',
+			'true'
+		);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await selectDate(user, otherDate);
+		expect(await screen.findByText('schedule_for_stop.no_schedules_available')).toBeInTheDocument();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+		expect(toggleButton).toBeDisabled();
+
+		await selectDate(user, anotherDate);
+		const downtown = await screen.findByRole('button', { name: '8 - Downtown' });
+		const udistrict = screen.getByRole('button', { name: '8 - University District' });
+		expect(downtown).toHaveAttribute('aria-expanded', 'false');
+		expect(udistrict).toHaveAttribute('aria-expanded', 'false');
+		expect(toggleButton).toBeEnabled();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(toggleButton);
+		expect(downtown).toHaveAttribute('aria-expanded', 'true');
+		expect(udistrict).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+	});
+
+	test('resets Expand All toggle when switching directly to another populated date or stop', async () => {
+		const user = userEvent.setup();
+		const resolveOtherDate = pendingFetch();
+
+		const { rerender } = renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
+		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
+
+		await user.click(toggleButton);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await selectDate(user, otherDate);
+		expect(toggleButton).toBeDisabled();
+
+		resolveOtherDate(
+			scheduleResponse([
+				routeSchedule('Ballard'),
+				routeSchedule('Fremont'),
+				routeSchedule('Wallingford')
+			])
+		);
+
+		const ballard = await screen.findByRole('button', { name: '8 - Ballard' });
+		const fremont = screen.getByRole('button', { name: '8 - Fremont' });
+		const wallingford = screen.getByRole('button', { name: '8 - Wallingford' });
+		expect(ballard).toHaveAttribute('aria-expanded', 'false');
+		expect(fremont).toHaveAttribute('aria-expanded', 'false');
+		expect(wallingford).toHaveAttribute('aria-expanded', 'false');
+		expect(toggleButton).toBeEnabled();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(toggleButton);
+		expect(ballard).toHaveAttribute('aria-expanded', 'true');
+		expect(fremont).toHaveAttribute('aria-expanded', 'true');
+		expect(wallingford).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await user.click(ballard);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(ballard);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await rerender({
+			data: {
+				schedules: getRouteSchedules(
+					scheduleForStop([routeSchedule('Beacon Hill')]),
+					dateToServiceDay(new Date()),
+					env.PUBLIC_OBA_TIMEZONE
+				),
+				serviceDay: dateToServiceDay(new Date()),
+				stop: { ...stop, id: '1_99999', name: 'Other Stop' },
+				stopId: '1_99999'
+			}
+		});
+		await tick();
+		expect(screen.getByRole('button', { name: '8 - Beacon Hill' })).toHaveAttribute(
+			'aria-expanded',
+			'false'
+		);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
 	});
 });

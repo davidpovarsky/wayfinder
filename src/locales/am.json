@@ -63,6 +63,9 @@
 		"recents": "የቅርብ ጊዜ ጉዞዎች",
 		"clear_all": "ሁሉንም አጥፋ",
 		"request_failed": "የጉዞ እቅድ አገልግሎትን ማግኘት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+		"select_location_from_results": "ከጉዞዎ እቅድ በፊት ከፍለጋ ውጤቶች ውስጥ ቦታ ይምረጡ።",
+		"location_selection_failed": "ያንን አካባቢ ማረጋገጥ አልቻልንም። እባክዎ ሌላ የፍለጋ ውጤት ይምረጡ።",
+		"no_matches": "ምንም ውጤት አልተገኘም። ሌላ ፍለጋ ይሞክሩ።",
 		"invalid_shared_link": "ይህ የተጋራው የጉዞ አገናኝ የተበላሸ ይመስላል። ጉዞውን እንደገና ለማቀድ ይሞክሩ።"
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "ይህን መንገድ መጫን አልተቻለም።",
 		"route_shape_failed": "ይህን መንገድ በካርታው ላይ መሳል አልተቻለም።",
 		"route_shape_partial": "የዚህ መንገድ ከፊሉ ሊሳል አልቻለም። ካርታው አንድ ክፍል ሊጎድለው ይችላል።",
+		"search_failed": "ፍለጋውን ማጠናቀቅ አልተቻለም።",
 		"favorite_saved": "ወደ ተወዳጆች ተቀምጧል።",
 		"favorite_removed": "ከተወዳጆች ተወግዷል።",
 		"tap_to_retry": "እንደገና ለመሞከር መታ ያድርጉ።",
@@ -285,7 +289,9 @@
 		"available_languages": "የሚገኙ ቋንቋዎች"
 	},
 	"map": {
-		"find_my_location": "ቦታዬን ፈልግ"
+		"find_my_location": "ቦታዬን ፈልግ",
+		"zoom_in": "አጉላ",
+		"zoom_out": "አሳንስ"
 	},
 	"context-menu": {
 		"start_here": "ከዚህ ጀምር",

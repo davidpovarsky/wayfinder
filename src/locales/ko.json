@@ -63,6 +63,9 @@
 		"recents": "최근 기록",
 		"clear_all": "전체 삭제",
 		"request_failed": "여행 계획 서비스에 연결할 수 없습니다. 다시 시도해 주세요.",
+		"select_location_from_results": "여행을 계획하기 전에 검색 결과에서 장소를 선택하세요.",
+		"location_selection_failed": "해당 위치를 확인할 수 없습니다. 다른 검색 결과를 선택하세요.",
+		"no_matches": "일치하는 결과가 없습니다. 다른 검색을 시도하세요.",
 		"invalid_shared_link": "공유된 여행 링크가 올바르지 않습니다. 여행을 다시 계획해 주세요."
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "이 노선을 불러오지 못했습니다.",
 		"route_shape_failed": "이 노선을 지도에 표시하지 못했습니다.",
 		"route_shape_partial": "이 노선의 일부를 지도에 표시하지 못했습니다. 일부 구간이 빠져 있을 수 있습니다.",
+		"search_failed": "검색을 완료하지 못했습니다.",
 		"favorite_saved": "즐겨찾기에 추가되었습니다.",
 		"favorite_removed": "즐겨찾기에서 삭제되었습니다.",
 		"tap_to_retry": "다시 시도하려면 누르세요.",
@@ -285,7 +289,9 @@
 		"available_languages": "사용 가능한 언어"
 	},
 	"map": {
-		"find_my_location": "내 위치 찾기"
+		"find_my_location": "내 위치 찾기",
+		"zoom_in": "확대",
+		"zoom_out": "축소"
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

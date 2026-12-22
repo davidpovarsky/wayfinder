@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	// @ts-check
 	import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
@@ -27,6 +28,7 @@
 	 * @typedef {import('$lib/types').Stop} Stop
 	 *
 	 * @typedef {ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture
+	 * @typedef {ArrivalAndDepartureListResponse['data']['entry'] & { stopId?: string }} ArrivalsEntry
 	 * @typedef {string | string[]} SurveyAnswer
 	 * @typedef {import('$stores/surveyStore').SurveyQuestion} SurveyQuestion
 	 * @typedef {import('$stores/surveyStore').Survey} StopSurvey
@@ -75,6 +77,7 @@
 	// immediately instead of flashing the first-load skeleton. No clock is passed
 	// so server and client render the same seed; departed rows fall away on the
 	// first client poll.
+	/** @type {ArrivalsEntry | null} */
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
@@ -121,7 +124,7 @@
 	 * predicted time and falling back to the scheduled time. Comparing this
 	 * across window widenings is more robust than a raw count: an arrival
 	 * departing the front of the list no longer masks a genuinely later one.
-	 * @param {any[]} [arrivals]
+	 * @param {ArrivalsAndDeparture[] | null} [arrivals]
 	 * @returns {number}
 	 */
 	function furthestArrivalTime(arrivals) {
@@ -136,18 +139,24 @@
 	 * Copies a response entry with its arrival list reduced to the rows the
 	 * rider should see (see visibleArrivals). Returns null for a missing entry
 	 * so the first-load skeleton renders.
-	 * @param {any} [entry]
+	 * @param {ArrivalsEntry | null} [entry]
 	 * @param {number} [now]
+	 * @returns {ArrivalsEntry | null}
 	 */
 	function withVisibleArrivals(entry, now) {
 		if (!entry) return null;
-		return { ...entry, arrivalsAndDepartures: visibleArrivals(entry.arrivalsAndDepartures, now) };
+		return {
+			...entry,
+			arrivalsAndDepartures: /** @type {ArrivalsAndDeparture[]} */ (
+				visibleArrivals(entry.arrivalsAndDepartures, now)
+			)
+		};
 	}
 
 	/**
 	 * Returns true if the server-rendered seed response is empty for a stop with routes,
 	 * indicating the client should auto-extend upon mounting.
-	 * @param {any} response
+	 * @param {ArrivalAndDepartureListResponse | null} response
 	 * @param {Stop | null | undefined} currentStop
 	 */
 	function shouldAutoExtendOnSeed(response, currentStop) {
@@ -380,8 +389,13 @@
 		analytics.reportArrivalClicked('Loaded more arrivals');
 	}
 
+	// Derived so the effects below re-run when the id changes, not when the same
+	// stop comes back as a new object (e.g. a favorite hydrated with its routeIds).
+	let currentStopID = $derived(stop?.id);
+	let hasRouteIds = $derived((stop?.routeIds?.length ?? 0) > 0);
+
 	$effect(() => {
-		const stopID = stop?.id;
+		const stopID = currentStopID;
 		if (!stopID) return;
 
 		// Only re-run when the stop changes; reset the window for the new stop.
@@ -408,6 +422,24 @@
 			heroAnswer = '';
 			surveyModalOpen = false;
 			surveyPublicIdentifier = null;
+		});
+	});
+
+	// routeIds can show up after the stop is already open (a favorite saved before
+	// they were kept gets loaded in the background). If that leaves us with an empty
+	// window, start auto-extending now, keeping whatever window the rider already has.
+	let previousRouteState = untrack(() => ({ stopID: currentStopID, hasRouteIds }));
+	$effect(() => {
+		const stopID = currentStopID;
+		const nowHasRouteIds = hasRouteIds;
+		untrack(() => {
+			const gainedRouteIds =
+				previousRouteState.stopID === stopID && !previousRouteState.hasRouteIds && nowHasRouteIds;
+			previousRouteState = { stopID, hasRouteIds: nowHasRouteIds };
+			if (!gainedRouteIds || !stopID) return;
+			const hasArrivals = (arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0;
+			if (noMoreArrivals || hasArrivals) return;
+			resetDataFetchInterval(stopID, { allowAutoExtend: true, preserveWindow: true });
 		});
 	});
 
@@ -480,8 +512,10 @@
 			answer: heroAnswer
 		};
 
+		const submittedStopId = stop.id;
+		let responseId;
 		try {
-			surveyPublicIdentifier = await submitHeroQuestion(surveyResponse);
+			responseId = await submitHeroQuestion(surveyResponse);
 		} catch (error) {
 			// Rethrow so SurveyBanner can show a retry affordance. The banner
 			// stays mounted because showHeroQuestion is untouched.
@@ -489,6 +523,14 @@
 			throw error;
 		}
 
+		// The rider switched stops while this POST was pending: the hero answer
+		// is recorded, but don't open this survey's follow-up on the new stop.
+		if (stop.id !== submittedStopId) {
+			markSurveyAnswered(survey.id);
+			return;
+		}
+
+		surveyPublicIdentifier = responseId;
 		// Only advance the flow once the hero answer is actually recorded.
 		surveyModalOpen = remainingSurveyQuestions.length > 0;
 
@@ -671,6 +713,8 @@
 											{stop}
 											tripId={arrival.tripId}
 											serviceDate={arrival.serviceDate}
+											vehicleId={arrival.vehicleId}
+											stopSequence={arrival.stopSequence}
 										/>
 									</AccordionItem>
 								</div>

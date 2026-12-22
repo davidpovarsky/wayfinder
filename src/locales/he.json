@@ -74,7 +74,51 @@
 		"rank_arrival_time": "מיון לפי הגעה",
 		"rank_duration": "מיון לפי משך",
 		"rank_transfers": "מיון לפי החלפות",
-		"rank_walking": "מיון לפי הליכה"
+		"rank_walking": "מיון לפי הליכה",
+		"step": {
+			"depart": "התחילו ב{street}",
+			"hard_left": "פנו שמאלה בחדות אל {street}",
+			"left": "פנו שמאלה אל {street}",
+			"slightly_left": "פנו קלות שמאלה אל {street}",
+			"continue": "המשיכו ב{street}",
+			"slightly_right": "פנו קלות ימינה אל {street}",
+			"right": "פנו ימינה אל {street}",
+			"hard_right": "פנו ימינה בחדות אל {street}",
+			"circle_clockwise": "הקיפו את הכיכר עם כיוון השעון אל {street}",
+			"circle_counterclockwise": "הקיפו את הכיכר נגד כיוון השעון אל {street}",
+			"elevator": "קחו את המעלית אל {street}",
+			"uturn_left": "בצעו פניית פרסה שמאלה ב{street}",
+			"uturn_right": "בצעו פניית פרסה ימינה ב{street}",
+			"enter_station": "היכנסו לתחנה דרך {street}",
+			"exit_station": "צאו מהתחנה דרך {street}",
+			"follow_signs": "עקבו אחר השילוט אל {street}"
+		},
+		"step_no_street": {
+			"depart": "התחילו",
+			"hard_left": "פנו שמאלה בחדות",
+			"left": "פנו שמאלה",
+			"slightly_left": "פנו קלות שמאלה",
+			"continue": "המשיכו",
+			"slightly_right": "פנו קלות ימינה",
+			"right": "פנו ימינה",
+			"hard_right": "פנו ימינה בחדות",
+			"circle_clockwise": "הקיפו את הכיכר עם כיוון השעון",
+			"circle_counterclockwise": "הקיפו את הכיכר נגד כיוון השעון",
+			"elevator": "קחו את המעלית",
+			"uturn_left": "בצעו פניית פרסה שמאלה",
+			"uturn_right": "בצעו פניית פרסה ימינה",
+			"enter_station": "היכנסו לתחנה",
+			"exit_station": "צאו מהתחנה",
+			"follow_signs": "עקבו אחר השילוט"
+		},
+		"select_location_from_results": "בחרו מיקום מתוצאות החיפוש לפני תכנון הנסיעה.",
+		"location_selection_failed": "לא הצלחנו לאמת את המיקום. בחרו תוצאת חיפוש אחרת.",
+		"no_matches": "לא נמצאו תוצאות. נסו חיפוש אחר.",
+		"pinned_trips": "נסיעות מוצמדות",
+		"pin_trip": "הצמדת הנסיעה מ{from} אל {to}",
+		"remove_pinned_trip": "הסרת נסיעה מוצמדת",
+		"pinned_trip": "שימוש בנסיעה המוצמדת מ{from} אל {to}",
+		"pin_limit_reached": "אפשר להצמיד עד 20 נסיעות. בטלו הצמדה של נסיעה אחת תחילה."
 	},
 	"tabs": {
 		"stops-and-stations": "תחנות וקווים",
@@ -103,7 +147,9 @@
 		"no_routes_found": "לא נמצאו קווים",
 		"all_routes": "כל הקווים",
 		"clear": "נקה",
-		"collapse": "צמצום החיפוש"
+		"collapse": "צמצום החיפוש",
+		"routes_load_failed": "לא ניתן לטעון את הקווים. נסו שוב.",
+		"retry": "נסו שוב"
 	},
 	"sheet": {
 		"close": "סגור",
@@ -186,7 +232,8 @@
 		"favorite_saved": "נשמר במועדפים.",
 		"favorite_removed": "הוסר מהמועדפים.",
 		"tap_to_retry": "לחצו לניסיון חוזר.",
-		"dismiss": "סגור"
+		"dismiss": "סגור",
+		"search_failed": "לא ניתן להשלים את החיפוש."
 	},
 	"loading": "טוען",
 	"arrives": "מגיע",
@@ -241,7 +288,8 @@
 		"schedule_table_caption": "Departure times for {route}",
 		"short_line": "Short line",
 		"short_line_to": "Short line to {destination}",
-		"short_line_notice": "Trips marked Short line end before the route's usual destination."
+		"short_line_notice": "Trips marked Short line end before the route's usual destination.",
+		"after_midnight": "אחרי חצות"
 	},
 	"direction": {
 		"N": "North",
@@ -303,7 +351,9 @@
 		"effect_unknown": "Unknown effect",
 		"effect_stop_moved": "Stop moved",
 		"effect_no_effect": "No effect",
-		"effect_accessibility": "Accessibility issue"
+		"effect_accessibility": "Accessibility issue",
+		"previous_page": "העמוד הקודם",
+		"next_page": "העמוד הבא"
 	},
 	"arrives_at": "Arrives {time}",
 	"view_stop_information": "הצגת פרטי התחנה",
@@ -316,7 +366,9 @@
 		"available_languages": "שפות זמינות"
 	},
 	"map": {
-		"find_my_location": "מצא את המיקום שלי"
+		"find_my_location": "מצא את המיקום שלי",
+		"zoom_in": "התקרבות",
+		"zoom_out": "התרחקות"
 	},
 	"context-menu": {
 		"start_here": "מכאן",
@@ -349,7 +401,8 @@
 		"unavailable": "פרטי הנסיעה אינם זמינים כרגע.",
 		"route_stops_only": "תחנות הקו לפי המסלול הרשמי. זמני מעבר מדויקים לנסיעה זו אינם זמינים.",
 		"live_vehicle": "Live · vehicle {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
+		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}",
+		"previous_trip": "הרכב מסיים נסיעה קודמת"
 	},
 	"ondemand": {
 		"card_title": "On-demand service",

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { PUBLIC_DISTANCE_UNIT } from '$env/static/public';
 import { browser } from '$app/environment';
 
@@ -11,18 +12,20 @@ export const UNIT_IMPERIAL = 'imperial';
 
 /**
  * Detect preferred distance unit from browser locale.
- * Returns 'imperial' for en-US, 'metric' for everything else.
+ * Returns 'imperial' for a US locale (en-US, es-US, ...), 'metric' for everything else.
  */
 export function detectDistanceUnit() {
 	if (!browser) {
 		return UNIT_METRIC;
 	}
 
-	const locale = navigator?.language || '';
-	// US uses imperial (en-US)
 	// Myanmar and Liberia also use imperial; so change this logic if needed in the future
-	if (locale === 'en-US' || locale.startsWith('en-US-')) {
-		return UNIT_IMPERIAL;
+	try {
+		if (new Intl.Locale(navigator?.language || '').region === 'US') {
+			return UNIT_IMPERIAL;
+		}
+	} catch {
+		return UNIT_METRIC;
 	}
 	return UNIT_METRIC;
 }
@@ -66,34 +69,82 @@ export function resolveDistanceUnit(userPref) {
  * @param {number} meters - Distance in meters
  * @param {string} unit - 'metric' or 'imperial'
  * @param {function} translator - Translation function ($t from svelte-i18n)
+ * @param {string|null} [locale] - Active locale for the number ($locale from svelte-i18n)
  * @returns {string} - Formatted distance string
  */
-export function formatDistance(meters, unit, translator) {
+export function formatDistance(meters, unit, translator, locale) {
+	const number = new Intl.NumberFormat(locale || undefined, { maximumFractionDigits: 1 });
 	if (unit === UNIT_IMPERIAL) {
 		const miles = meters / METERS_PER_MILE;
 
 		if (miles < 0.1) {
 			// Show feet, rounded to nearest 10
 			const feet = Math.round(meters / METERS_PER_FOOT / 10) * 10;
-			return `${feet} ${translator('units.feet')}`;
+			return `${number.format(feet)} ${translator('units.feet')}`;
 		} else {
 			// Show miles with 1 decimal
 			const milesRounded = Math.round(miles * 10) / 10;
 			const unitKey = milesRounded === 1 ? 'units.mile' : 'units.miles';
-			return `${milesRounded} ${translator(unitKey)}`;
+			return `${number.format(milesRounded)} ${translator(unitKey)}`;
 		}
 	} else {
 		// Metric
 		const roundedMeters = Math.round(meters);
 		if (roundedMeters < 1000) {
 			// Show meters, rounded
-			return `${roundedMeters} ${translator('units.meters')}`;
+			return `${number.format(roundedMeters)} ${translator('units.meters')}`;
 		} else {
 			// Show km with 1 decimal
 			const km = Math.round((meters / 1000) * 10) / 10;
-			return `${km} ${translator('units.kilometers')}`;
+			return `${number.format(km)} ${translator('units.kilometers')}`;
 		}
 	}
+}
+
+// `amount` and `unitKey` build the label; `value` is the distance in meters.
+const IMPERIAL_WALK_OPTIONS = [
+	{ amount: 0.25, unitKey: 'units.mile', value: 402 },
+	{ amount: 0.5, unitKey: 'units.mile', value: 805 },
+	{ amount: 1, unitKey: 'units.mile', value: 1609 },
+	{ amount: 2, unitKey: 'units.miles', value: 3219 },
+	{ amount: 3, unitKey: 'units.miles', value: 4828 }
+];
+
+const METRIC_WALK_OPTIONS = [
+	{ amount: 400, unitKey: 'units.meters', value: 400 },
+	{ amount: 800, unitKey: 'units.meters', value: 800 },
+	{ amount: 1.5, unitKey: 'units.kilometers', value: 1500 },
+	{ amount: 3, unitKey: 'units.kilometers', value: 3000 },
+	{ amount: 5, unitKey: 'units.kilometers', value: 5000 }
+];
+
+// English unit names, used when no translator is passed.
+const ENGLISH_UNITS = {
+	'units.mile': 'mile',
+	'units.miles': 'miles',
+	'units.meters': 'm',
+	'units.kilometers': 'km'
+};
+
+const FRACTIONS = new Map([
+	[0.25, '¼'],
+	[0.5, '½']
+]);
+
+/**
+ * Format a walk distance label, e.g. "2 miles", "2 millas" or "1,5 km".
+ *
+ * @param {number} amount - Number to show, in the unit named by unitKey
+ * @param {string} unitKey - i18n key of the unit (e.g. 'units.miles')
+ * @param {function} [translator] - Translation function ($t from svelte-i18n)
+ * @param {string|null} [locale] - Active locale for the number ($locale from svelte-i18n)
+ * @returns {string}
+ */
+function formatWalkAmount(amount, unitKey, translator = (key) => ENGLISH_UNITS[key], locale) {
+	const number =
+		FRACTIONS.get(amount) ??
+		new Intl.NumberFormat(locale || undefined, { maximumFractionDigits: 1 }).format(amount);
+	return `${number} ${translator(unitKey)}`;
 }
 
 /**
@@ -103,26 +154,16 @@ export function formatDistance(meters, unit, translator) {
  * Metric: 400 m, 800 m, 1.5 km, 3 km, 5 km
  *
  * @param {string} unit - 'metric' or 'imperial'
+ * @param {function} [translator] - Translation function ($t from svelte-i18n)
+ * @param {string|null} [locale] - Active locale for the number ($locale from svelte-i18n)
  * @returns {Array<{label: string, value: number}>} - Options array
  */
-export function getWalkDistanceOptions(unit) {
-	if (unit === UNIT_IMPERIAL) {
-		return [
-			{ label: '¼ mile', value: 402 },
-			{ label: '½ mile', value: 805 },
-			{ label: '1 mile', value: 1609 },
-			{ label: '2 miles', value: 3219 },
-			{ label: '3 miles', value: 4828 }
-		];
-	} else {
-		return [
-			{ label: '400 m', value: 400 },
-			{ label: '800 m', value: 800 },
-			{ label: '1.5 km', value: 1500 },
-			{ label: '3 km', value: 3000 },
-			{ label: '5 km', value: 5000 }
-		];
-	}
+export function getWalkDistanceOptions(unit, translator, locale) {
+	const options = unit === UNIT_IMPERIAL ? IMPERIAL_WALK_OPTIONS : METRIC_WALK_OPTIONS;
+	return options.map(({ amount, unitKey, value }) => ({
+		label: formatWalkAmount(amount, unitKey, translator, locale),
+		value
+	}));
 }
 
 /**
@@ -172,10 +213,12 @@ export function snapToClosestOption(meters, unit) {
  *
  * @param {number} meters - Distance in meters
  * @param {string} unit - 'metric' or 'imperial'
+ * @param {function} [translator] - Translation function ($t from svelte-i18n)
+ * @param {string|null} [locale] - Active locale for the number ($locale from svelte-i18n)
  * @returns {string} - Formatted label (e.g., "1 mile" or "1.5 km")
  */
-export function formatWalkDistanceLabel(meters, unit) {
-	const options = getWalkDistanceOptions(unit);
+export function formatWalkDistanceLabel(meters, unit, translator, locale) {
+	const options = getWalkDistanceOptions(unit, translator, locale);
 	const option = options.find((opt) => opt.value === meters);
 
 	if (option) {
@@ -185,13 +228,14 @@ export function formatWalkDistanceLabel(meters, unit) {
 	// Fallback: format the value
 	if (unit === UNIT_IMPERIAL) {
 		const miles = Math.round((meters / METERS_PER_MILE) * 10) / 10;
-		return miles === 1 ? '1 mile' : `${miles} miles`;
+		const unitKey = miles === 1 ? 'units.mile' : 'units.miles';
+		return formatWalkAmount(miles, unitKey, translator, locale);
 	} else {
 		const roundedMeters = Math.round(meters);
 		if (roundedMeters < 1000) {
-			return `${roundedMeters} m`;
+			return formatWalkAmount(roundedMeters, 'units.meters', translator, locale);
 		}
 		const km = Math.round((meters / 1000) * 10) / 10;
-		return `${km} km`;
+		return formatWalkAmount(km, 'units.kilometers', translator, locale);
 	}
 }

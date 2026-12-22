@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <!--
     @component
     Shows a selected route's description and its list of stops inside a draggable
@@ -18,11 +19,13 @@
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
 	import { X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
+	import { getRouteDisplayName } from '$lib/routeUtils';
 	import { t } from 'svelte-i18n';
 
 	let { selectedRoute, stops, mapProvider, closePane, snap = $bindable('half') } = $props();
 
 	let showFullDescription = $state(false);
+	const routeName = $derived(getRouteDisplayName(selectedRoute));
 
 	// Check if description is long enough to need truncation (roughly 3 lines)
 	const isDescriptionLong = $derived(
@@ -48,7 +51,7 @@
 			return '';
 		}
 
-		return $t('route_modal_title', { values: { name: selectedRoute.shortName } });
+		return $t('route_modal_title', { values: { name: routeName } });
 	}
 
 	function toggleDescription() {
@@ -67,6 +70,7 @@
 					type="route"
 					id={selectedRoute.id}
 					shortName={selectedRoute.shortName}
+					longName={selectedRoute.longName}
 					description={selectedRoute.description}
 					routeType={selectedRoute.type}
 					class="h-8 w-8"
@@ -89,7 +93,7 @@
 			<div>
 				<div class="min-h-36 rounded-lg bg-brand-accent/80 p-4">
 					<h1 class="mb-4 text-center text-2xl font-bold text-white">
-						Route: {selectedRoute.shortName}
+						Route: {routeName}
 					</h1>
 					<div class="relative">
 						<h2

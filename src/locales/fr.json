@@ -63,6 +63,9 @@
 		"recents": "Récents",
 		"clear_all": "Tout effacer",
 		"request_failed": "Impossible de contacter le service de planification de trajets. Veuillez réessayer.",
+		"select_location_from_results": "Choisissez un lieu dans les résultats de recherche avant de planifier votre trajet.",
+		"location_selection_failed": "Nous n’avons pas pu confirmer ce lieu. Veuillez choisir un autre résultat de recherche.",
+		"no_matches": "Aucun résultat. Essayez une autre recherche.",
 		"invalid_shared_link": "Ce lien de trajet partagé semble invalide. Essayez de planifier à nouveau le trajet."
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "Impossible de charger cette ligne.",
 		"route_shape_failed": "Impossible de tracer cette ligne sur la carte.",
 		"route_shape_partial": "Une partie de cette ligne n'a pas pu être tracée. Il manque peut-être un segment sur la carte.",
+		"search_failed": "Impossible d'effectuer la recherche.",
 		"favorite_saved": "Ajouté aux favoris.",
 		"favorite_removed": "Retiré des favoris.",
 		"tap_to_retry": "Appuyez pour réessayer.",
@@ -285,7 +289,9 @@
 		"available_languages": "Langues disponibles"
 	},
 	"map": {
-		"find_my_location": "Trouver ma position"
+		"find_my_location": "Trouver ma position",
+		"zoom_in": "Zoom avant",
+		"zoom_out": "Zoom arrière"
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

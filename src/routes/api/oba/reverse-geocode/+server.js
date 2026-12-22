@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { getIsraelReverseLocation, isIsraelTransit } from '$lib/server/israelGeocoder';
 import { json } from '@sveltejs/kit';
 

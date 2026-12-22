@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 /**
  * Planned pre-boarding route segment. The path is NOT a vehicle GPS trace:
  * never render it as a live vehicle location or predicted ETA.

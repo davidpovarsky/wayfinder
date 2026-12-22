@@ -46,6 +46,12 @@
 		};
 	});
 
+	// Reset the expand/collapse state whenever schedules change (date switch, error, or stop change).
+	$effect(() => {
+		void schedules;
+		allRoutesExpanded = false;
+	});
+
 	// The stop doesn't vary by date, so it comes from the server's data, which a
 	// failed request for another date can't clear.
 	const stop = $derived(data.stop);
@@ -65,7 +71,8 @@
 			const result = await fetchScheduleForStop(fetch, stopId, serviceDay, {
 				signal: requestController.signal
 			});
-			if (!requestController.signal.aborted) schedules = getRouteSchedules(result, regionTz);
+			if (!requestController.signal.aborted)
+				schedules = getRouteSchedules(result, serviceDay, regionTz);
 		} catch (error) {
 			if (requestController.signal.aborted) return;
 			console.error('Error fetching schedules:', error);
@@ -83,7 +90,6 @@
 
 		if (allRoutesExpanded) accordionComponent.closeAll();
 		else accordionComponent.openAll();
-		allRoutesExpanded = !allRoutesExpanded;
 	}
 </script>
 
@@ -108,14 +114,12 @@
 		stopLat={stop.lat}
 		stopLon={stop.lon}
 		stopCode={stop.code}
+		routeIds={stop.routeIds ?? []}
+		routes={data.routes ?? []}
 	/>
 
 	<div class="flex flex-col">
 		<div class="flex flex-1 flex-col">
-			<h2 class="mb-4 text-2xl font-bold text-gray-800 dark:text-gray-100">
-				{$isLoading ? '' : $t('schedule_for_stop.route_schedules')}
-			</h2>
-
 			<div class="mb-4 flex justify-between gap-4">
 				<div class="min-w-32 md:w-[30%]">
 					<DatePicker
@@ -124,7 +128,11 @@
 						weekStartsOn={getWeekStartsOn()}
 					/>
 				</div>
-				<Button variant="secondary" onclick={toggleAllRoutes}>
+				<Button
+					variant="secondary"
+					onclick={toggleAllRoutes}
+					disabled={loading || !schedules?.length}
+				>
 					{$isLoading
 						? ''
 						: allRoutesExpanded
@@ -144,18 +152,20 @@
 						data-testid="route-schedules"
 						inert={loading}
 					>
-						<Accordion bind:this={accordionComponent}>
-							<!-- FIXME: each block has no key -->
-							<!-- eslint-disable-next-line svelte/require-each-key -->
-							{#each schedules as schedule}
-								<AccordionItem>
-									{#snippet header()}
-										<span>{schedule.tripHeadsign}</span>
-									{/snippet}
-									<RouteScheduleTable {schedule} />
-								</AccordionItem>
-							{/each}
-						</Accordion>
+						{#key schedules}
+							<Accordion bind:this={accordionComponent} bind:allExpanded={allRoutesExpanded}>
+								<!-- FIXME: each block has no key -->
+								<!-- eslint-disable-next-line svelte/require-each-key -->
+								{#each schedules as schedule}
+									<AccordionItem>
+										{#snippet header()}
+											<span>{schedule.tripHeadsign}</span>
+										{/snippet}
+										<RouteScheduleTable {schedule} />
+									</AccordionItem>
+								{/each}
+							</Accordion>
+						{/key}
 					</div>
 				{:else if loading}
 					<Accordion>

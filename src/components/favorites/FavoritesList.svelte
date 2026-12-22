@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <!--
 	@component
 	Lists favorited stops and routes. Item select and delete are sibling buttons
@@ -12,7 +13,8 @@
 	import { Signpost, Star, X } from '@lucide/svelte';
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 	import AppIcon from '$components/icons/AppIcon.svelte';
-	import { removeAgencyPrefix, stopSubtitle } from '$lib/utils';
+	import { stopSubtitle } from '$lib/utils';
+	import { getRouteTitle } from '$lib/routeUtils';
 
 	let { onStopClick = null, onRouteClick = null, class: className = '' } = $props();
 
@@ -32,8 +34,8 @@
 
 	function itemTitle(item) {
 		if (item.type === 'stop') return item.name;
-		// Mirrors SearchPane: routes without a shortName fall back to the id.
-		return `${$t('route')} ${removeAgencyPrefix(item.shortName || item.id)}`;
+		// Mirrors SearchPane: routes without a shortName fall back to the longName, then the id.
+		return getRouteTitle(item, $t('route'));
 	}
 
 	function itemSubtitle(item) {
@@ -84,7 +86,7 @@
 					<button
 						type="button"
 						aria-label={itemAriaLabel(item)}
-						class="flex min-w-0 flex-1 items-center rounded-lg p-2.5 pr-10 text-left"
+						class="flex min-w-0 flex-1 items-center rounded-lg p-2.5 pr-10 text-left [@media(pointer:coarse)]:pr-12"
 						onclick={() => handleItemClick(item)}
 					>
 						<div class="mr-3 text-gray-400">
@@ -104,7 +106,7 @@
 
 					<button
 						type="button"
-						class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 opacity-100 transition-opacity hover:bg-gray-200 hover:text-red-500 focus-visible:opacity-100 dark:hover:bg-gray-600 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+						class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 opacity-100 transition-opacity hover:bg-gray-200 hover:text-red-500 focus-visible:opacity-100 dark:hover:bg-gray-600 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(pointer:coarse)]:p-2.5"
 						onclick={() => handleRemove(item)}
 						aria-label={$t('favorites.remove_item', { values: { name: title } })}
 					>

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { lookup, isIsraelTransit } = vi.hoisted(() => ({

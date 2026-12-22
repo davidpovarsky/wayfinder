@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockRoutesForLocation = vi.fn();
@@ -57,6 +58,26 @@ describe('search endpoint', () => {
 			url: new URL(`http://localhost/api/oba/search?query=${encodeURIComponent(query)}`)
 		});
 	}
+
+	it('returns empty results without querying upstream when query is missing or blank', async () => {
+		for (const rawUrl of [
+			'http://localhost/api/oba/search',
+			'http://localhost/api/oba/search?query=%20%20%20'
+		]) {
+			const response = await GET({ url: new URL(rawUrl) });
+			expect(response.status).toBe(200);
+			const json = await response.json();
+			expect(json).toEqual({
+				routes: [],
+				stops: [],
+				location: null,
+				query: ''
+			});
+		}
+
+		expect(mockRoutesForLocation).not.toHaveBeenCalled();
+		expect(mockStopsForLocation).not.toHaveBeenCalled();
+	});
 
 	it('returns filtered routes when agency filter is set', async () => {
 		mockEnv.PRIVATE_OBA_AGENCY_FILTER = '19';

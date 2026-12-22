@@ -63,6 +63,9 @@
 		"recents": "Recentes",
 		"clear_all": "Limpar Tudo",
 		"request_failed": "Não foi possível conectar ao serviço de planejamento de viagens. Tente novamente.",
+		"select_location_from_results": "Escolha um local nos resultados da pesquisa antes de planejar sua viagem.",
+		"location_selection_failed": "Não foi possível confirmar esse local. Escolha outro resultado da pesquisa.",
+		"no_matches": "Nenhum resultado encontrado. Tente outra pesquisa.",
 		"invalid_shared_link": "Este link de viagem compartilhado parece inválido. Tente planejar a viagem novamente."
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "Não foi possível carregar esta linha.",
 		"route_shape_failed": "Não foi possível desenhar esta linha no mapa.",
 		"route_shape_partial": "Não foi possível desenhar parte desta linha. Pode faltar um trecho no mapa.",
+		"search_failed": "Não foi possível concluir a pesquisa.",
 		"favorite_saved": "Salvo nos favoritos.",
 		"favorite_removed": "Removido dos favoritos.",
 		"tap_to_retry": "Toque para tentar novamente.",
@@ -285,7 +289,9 @@
 		"available_languages": "Idiomas disponíveis"
 	},
 	"map": {
-		"find_my_location": "Encontrar minha localização"
+		"find_my_location": "Encontrar minha localização",
+		"zoom_in": "Aumentar zoom",
+		"zoom_out": "Diminuir zoom"
 	},
 	"context-menu": {
 		"start_here": "Começar aqui",

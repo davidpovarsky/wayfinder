@@ -1,9 +1,131 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect } from 'vitest';
 import {
+	resolveLiveState,
 	resolveVehicleStopIndex,
+	resolveRiderStopIndex,
 	computeVisibleStopRange,
 	buildStopSegments
 } from '$lib/tripDetailsUtils.js';
+
+describe('resolveLiveState', () => {
+	it('accepts status only when active trip and selected vehicle match', () => {
+		expect(
+			resolveLiveState(
+				{ status: { activeTripId: 'trip-a', vehicleId: 'vehicle-a' } },
+				'trip-a',
+				'vehicle-a'
+			)
+		).toEqual({ state: 'live', isLive: true });
+	});
+
+	it.each([null, ''])('treats a selected vehicle ID of %j as no vehicle filter', (vehicleId) => {
+		expect(
+			resolveLiveState(
+				{ status: { activeTripId: 'trip-a', vehicleId: 'vehicle-a' } },
+				'trip-a',
+				vehicleId
+			)
+		).toEqual({ state: 'live', isLive: true });
+	});
+
+	it('reports previous-trip only when the vehicle is on the immediately preceding trip', () => {
+		expect(
+			resolveLiveState(
+				{
+					status: { activeTripId: 'trip-prev', vehicleId: 'vehicle-a' },
+					schedule: { previousTripId: 'trip-prev' }
+				},
+				'trip-a',
+				'vehicle-a'
+			)
+		).toEqual({ state: 'previous-trip', isLive: false });
+	});
+
+	it('does not claim a previous trip when the vehicle is already on a later trip', () => {
+		expect(
+			resolveLiveState(
+				{
+					status: { activeTripId: 'trip-next', vehicleId: 'vehicle-a' },
+					schedule: { previousTripId: 'trip-prev', nextTripId: 'trip-next' }
+				},
+				'trip-a'
+			)
+		).toEqual({ state: 'scheduled', isLive: false });
+	});
+
+	it('does not claim a previous trip when the schedule names no preceding trip', () => {
+		expect(
+			resolveLiveState({ status: { activeTripId: 'trip-b', vehicleId: 'vehicle-a' } }, 'trip-a')
+		).toEqual({ state: 'scheduled', isLive: false });
+	});
+
+	it('does not claim a previous trip when there is no vehicle', () => {
+		expect(
+			resolveLiveState(
+				{
+					status: { activeTripId: 'trip-prev' },
+					schedule: { previousTripId: 'trip-prev' }
+				},
+				'trip-a'
+			)
+		).toEqual({ state: 'scheduled', isLive: false });
+		expect(resolveLiveState({ status: { vehicleId: 'vehicle-a' } }, 'trip-a')).toEqual({
+			state: 'scheduled',
+			isLive: false
+		});
+	});
+
+	it('falls back to scheduled when a different vehicle than the selected one is on the trip', () => {
+		expect(
+			resolveLiveState(
+				{ status: { activeTripId: 'trip-a', vehicleId: 'vehicle-b' } },
+				'trip-a',
+				'vehicle-a'
+			)
+		).toEqual({ state: 'scheduled', isLive: false });
+	});
+
+	it.each([null, ''])(
+		'falls back to scheduled when a headway run with no vehicle is selected (%j)',
+		(vehicleId) => {
+			expect(
+				resolveLiveState(
+					{
+						status: { activeTripId: 'trip-a', vehicleId: 'vehicle-a' },
+						frequency: { headway: 600 }
+					},
+					'trip-a',
+					vehicleId
+				)
+			).toEqual({ state: 'scheduled', isLive: false });
+		}
+	);
+
+	it('falls back to scheduled state when no live status is available', () => {
+		expect(resolveLiveState(null, 'trip-a')).toEqual({ state: 'scheduled', isLive: false });
+	});
+
+	it.each([undefined, ''])(
+		'does not classify a matching trip as previous when its response vehicle ID is unavailable (%j)',
+		(responseVehicleId) => {
+			expect(
+				resolveLiveState(
+					{ status: { activeTripId: 'trip-a', vehicleId: responseVehicleId } },
+					'trip-a',
+					'vehicle-a'
+				)
+			).toEqual({ state: 'scheduled', isLive: false });
+		}
+	);
+
+	it('requires the status to include a vehicle ID before marking it live', () => {
+		expect(resolveLiveState({ status: { activeTripId: 'trip-a' } }, 'trip-a')).toEqual({
+			state: 'scheduled',
+			isLive: false
+		});
+	});
+});
 
 describe('resolveVehicleStopIndex', () => {
 	const stopTimes = [{ stopId: 'a' }, { stopId: 'b' }, { stopId: 'c' }, { stopId: 'd' }];
@@ -51,6 +173,49 @@ describe('resolveVehicleStopIndex', () => {
 	});
 });
 
+describe('resolveRiderStopIndex', () => {
+	// A loop trip that starts and ends at stop L.
+	const loop = [
+		{ stopId: 'L' },
+		{ stopId: 'a' },
+		{ stopId: 'b' },
+		{ stopId: 'c' },
+		{ stopId: 'L' }
+	];
+
+	it('uses stopSequence to pick the second visit of a stop', () => {
+		expect(resolveRiderStopIndex(loop, 'L', 4)).toBe(4);
+	});
+
+	it('uses stopSequence to pick the first visit of a stop', () => {
+		expect(resolveRiderStopIndex(loop, 'L', 0)).toBe(0);
+	});
+
+	it('ignores a stopSequence that points at a different stop', () => {
+		expect(resolveRiderStopIndex(loop, 'L', 2)).toBe(0);
+	});
+
+	it('ignores an out-of-range or non-integer stopSequence', () => {
+		expect(resolveRiderStopIndex(loop, 'L', 99)).toBe(0);
+		expect(resolveRiderStopIndex(loop, 'L', -1)).toBe(0);
+		expect(resolveRiderStopIndex(loop, 'L', 1.5)).toBe(0);
+	});
+
+	it('without stopSequence, takes the first visit at or after fromIndex', () => {
+		expect(resolveRiderStopIndex(loop, 'L', null, 2)).toBe(4);
+	});
+
+	it('falls back to the first visit when none is at or after fromIndex', () => {
+		expect(resolveRiderStopIndex(loop, 'a', null, 3)).toBe(1);
+	});
+
+	it('returns -1 when the stop is not in the trip or there are no stop times', () => {
+		expect(resolveRiderStopIndex(loop, 'zzz', 0)).toBe(-1);
+		expect(resolveRiderStopIndex([], 'L', 0)).toBe(-1);
+		expect(resolveRiderStopIndex(null, 'L', 0)).toBe(-1);
+	});
+});
+
 describe('computeVisibleStopRange', () => {
 	const stopTimes = [
 		{ stopId: 'a' },
@@ -76,6 +241,18 @@ describe('computeVisibleStopRange', () => {
 	it('clamps the start to the rider stop when the bus has already passed it', () => {
 		// bus at 3 (d) but rider stop is b (index 1) => show only the rider stop
 		expect(computeVisibleStopRange(stopTimes, 3, 'b')).toEqual({ start: 1, end: 1 });
+	});
+
+	it('ends at the visit given by stopSequence on a loop trip', () => {
+		// a..e then back to a: the rider's arrival is the second visit of a (index 5)
+		const loop = [...stopTimes, { stopId: 'a' }];
+		expect(computeVisibleStopRange(loop, -1, 'a', 5)).toEqual({ start: 0, end: 5 });
+		expect(computeVisibleStopRange(loop, 2, 'a', 5)).toEqual({ start: 2, end: 5 });
+	});
+
+	it('looks past the vehicle for the rider stop on a loop trip without stopSequence', () => {
+		const loop = [...stopTimes, { stopId: 'a' }];
+		expect(computeVisibleStopRange(loop, 2, 'a')).toEqual({ start: 2, end: 5 });
 	});
 
 	it('returns an empty range for no stop times', () => {

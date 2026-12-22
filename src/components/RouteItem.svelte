@@ -1,19 +1,26 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	import { removeAgencyPrefix } from '$lib/utils';
 	import { adjustColorForDarkMode } from '$lib/colorUtils';
 
 	let { handleModalRouteClick, route } = $props();
 
-	function getDisplayRouteName() {
-		const cleanShortName = route.shortName ? removeAgencyPrefix(route.shortName) : null;
+	function trimText(value) {
+		return typeof value === 'string' ? value.trim() : '';
+	}
 
-		if (cleanShortName && route.longName) {
-			return `${cleanShortName} - ${route.longName}`;
-		} else if (cleanShortName && route.description) {
-			return `${cleanShortName} - ${route.description}`;
-		} else if (!cleanShortName && (route.longName || route.description)) {
-			return `${route.agencyInfo.name} - ${route.longName || route.description}`;
+	function getDisplayRouteName() {
+		const shortName = trimText(route.shortName);
+		const cleanShortName = removeAgencyPrefix(shortName).trim() || shortName;
+		const detail = trimText(route.longName) || trimText(route.description);
+
+		if (detail) {
+			const prefix = cleanShortName || trimText(route.agencyInfo?.name);
+			return prefix ? `${prefix} - ${detail}` : detail;
 		}
+
+		const id = trimText(route.id);
+		return cleanShortName || removeAgencyPrefix(id).trim() || id || 'Unnamed route';
 	}
 
 	const lightModeColor = route.color ? `#${route.color}` : '#000000';
@@ -29,6 +36,6 @@
 		class="text-lg font-semibold text-(--route-color-light) dark:text-(--route-color-dark)"
 		style="--route-color-light: {lightModeColor}; --route-color-dark: {darkModeColor}"
 	>
-		{getDisplayRouteName(route)}
+		{getDisplayRouteName()}
 	</div>
 </button>

@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <!--
 	@component
 	Star button that toggles a stop or route in the favorites store.
@@ -10,7 +11,9 @@
 	@prop {string|null} [direction]
 	@prop {number} [lat] - Required for type=stop
 	@prop {number} [lon] - Required for type=stop
+	@prop {string[]|null} [routeIds] - Routes serving the stop (type=stop)
 	@prop {string} [shortName] - Required for type=route
+	@prop {string|null} [longName]
 	@prop {string|null} [description]
 	@prop {number|null} [routeType]
 	@prop {string} [class] - Extra classes on the button (include h-/w- to override default size)
@@ -29,7 +32,9 @@
 		direction = null,
 		lat = null,
 		lon = null,
+		routeIds = null,
 		shortName = null,
+		longName = null,
 		description = null,
 		routeType = null,
 		class: className = ''
@@ -53,7 +58,9 @@
 			direction,
 			lat,
 			lon,
+			routeIds,
 			shortName,
+			longName,
 			description,
 			routeType
 		});

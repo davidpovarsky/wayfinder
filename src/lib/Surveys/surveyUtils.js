@@ -1,37 +1,119 @@
+/* eslint-disable no-restricted-syntax */
 import { markSurveyAnswered, surveyStore } from '$stores/surveyStore.js';
 
+function hasEntries(list) {
+	return Array.isArray(list) && list.length > 0;
+}
+
+function isUnrestrictedList(list) {
+	return Array.isArray(list) ? list.length === 0 : !list;
+}
+
+function matchesStopTargeting(survey, stop) {
+	if (!survey?.show_on_stops || !stop) return false;
+
+	if (
+		hasEntries(survey.visible_stop_list) &&
+		stop.id != null &&
+		survey.visible_stop_list.includes(stop.id)
+	) {
+		return true;
+	}
+
+	return (
+		hasEntries(survey.visible_route_list) &&
+		hasEntries(stop.routeIds) &&
+		survey.visible_route_list.some((routeId) => stop.routeIds.includes(routeId))
+	);
+}
+
+function isAllStopsSurvey(survey) {
+	return (
+		Boolean(survey?.show_on_stops) &&
+		isUnrestrictedList(survey.visible_stop_list) &&
+		isUnrestrictedList(survey.visible_route_list)
+	);
+}
+
+function isSurveyEligibleForContext(survey, stop) {
+	if (!survey) return false;
+	if (stop) {
+		return matchesStopTargeting(survey, stop) || isAllStopsSurvey(survey);
+	}
+	return Boolean(survey.show_on_map);
+}
+
+function selectSurveyForContext(surveys, stop) {
+	if (stop) {
+		return getValidStopSurvey(surveys, stop) || getShowSurveyOnAllStops(surveys);
+	}
+	return getMapSurvey(surveys);
+}
+
+let latestSurveyRequestId = 0;
+
 export async function loadSurveys(stop = null, userId = null) {
+	const requestId = ++latestSurveyRequestId;
+	// Don't show the previous context's survey while loading or after a failure.
+	surveyStore.set(null);
+
 	try {
-		const response = await fetch(`/api/oba/surveys?userId=${userId}`);
+		const endpoint = userId
+			? `/api/oba/surveys?userId=${encodeURIComponent(userId)}`
+			: '/api/oba/surveys';
+		const response = await fetch(endpoint);
+		if (requestId !== latestSurveyRequestId) return;
 		if (!response.ok) throw new Error('Failed to fetch surveys');
 
 		const data = await response.json();
-		const validSurveys = getValidSurveys(data.surveys);
+		if (requestId !== latestSurveyRequestId) return;
 
-		let selectedSurvey = null;
+		const validSurveys = getValidSurveys(data?.surveys);
+		const contextSurveys = validSurveys.filter((survey) =>
+			isSurveyEligibleForContext(survey, stop)
+		);
 
-		if (stop) {
-			selectedSurvey =
-				getValidStopSurvey(validSurveys, stop) || getShowSurveyOnAllStops(validSurveys);
-		} else {
-			selectedSurvey = getMapSurvey(validSurveys);
-		}
+		let selectedSurvey = selectSurveyForContext(contextSurveys, stop);
 
-		// This is the case when there's multiple surveys and we need to prioritize the one-time survey over the always visible one
-		selectedSurvey = getPrioritySurvey(validSurveys, selectedSurvey);
+		// Prioritize one-time surveys over always-visible ones within the active context.
+		selectedSurvey = getPrioritySurvey(contextSurveys, selectedSurvey, stop);
 		surveyStore.set(selectedSurvey);
 	} catch (error) {
+		if (requestId !== latestSurveyRequestId) return;
 		console.error('Error loading surveys:', error);
 	}
 }
 
-export function getPrioritySurvey(validSurveys, selectedSurvey) {
-	const oneTimeSurvey = validSurveys.find((s) => !s.always_visible);
-	const alwaysVisibleSurvey = validSurveys.find((s) => s.always_visible);
-	return oneTimeSurvey || alwaysVisibleSurvey || selectedSurvey;
+export function getPrioritySurvey(validSurveys, selectedSurvey, stop = undefined) {
+	if (!Array.isArray(validSurveys)) return selectedSurvey;
+
+	const hasContext = stop !== undefined;
+	const eligibleSurveys = hasContext
+		? validSurveys.filter((survey) => isSurveyEligibleForContext(survey, stop))
+		: validSurveys;
+	const keepSelected =
+		selectedSurvey && (!hasContext || isSurveyEligibleForContext(selectedSurvey, stop));
+
+	if (keepSelected && !selectedSurvey.always_visible) {
+		return selectedSurvey;
+	}
+
+	const pickByTier = (predicate) => {
+		const matches = eligibleSurveys.filter(predicate);
+		if (matches.length === 0) return null;
+		return hasContext ? selectSurveyForContext(matches, stop) : matches[0];
+	};
+
+	return (
+		pickByTier((s) => !s.always_visible) ||
+		(keepSelected ? selectedSurvey : null) ||
+		pickByTier((s) => s.always_visible) ||
+		null
+	);
 }
 
 export function getValidSurveys(surveys) {
+	if (!Array.isArray(surveys)) return [];
 	const now = Date.now();
 	const oneWeekInMs = 7 * 24 * 60 * 60 * 1000;
 	const validSurveys = [];
@@ -81,35 +163,18 @@ export function shouldShowSurvey(survey) {
 }
 
 export function getValidStopSurvey(surveys, stop) {
-	for (const survey of surveys) {
-		if (!survey.show_on_stops) continue;
-
-		if (survey.visible_stop_list && survey.visible_stop_list.includes(stop.id)) {
-			return survey;
-		}
-
-		if (
-			survey.visible_route_list &&
-			Array.isArray(survey.visible_route_list) &&
-			stop.routeIds &&
-			Array.isArray(stop.routeIds)
-		) {
-			for (const routeId of survey.visible_route_list) {
-				if (stop.routeIds.includes(routeId)) {
-					return survey;
-				}
-			}
-		}
-	}
-	return null;
+	if (!Array.isArray(surveys) || !stop) return null;
+	return surveys.find((survey) => matchesStopTargeting(survey, stop)) || null;
 }
 
 export function getShowSurveyOnAllStops(surveys) {
-	return surveys.find((survey) => survey.show_on_stops && !survey.visible_stop_list) || null;
+	if (!Array.isArray(surveys)) return null;
+	return surveys.find((survey) => isAllStopsSurvey(survey)) || null;
 }
 
 export function getMapSurvey(surveys) {
-	return surveys.find((survey) => survey.show_on_map) || null;
+	if (!Array.isArray(surveys)) return null;
+	return surveys.find((survey) => Boolean(survey?.show_on_map)) || null;
 }
 
 export async function submitHeroQuestion(surveyResponse) {

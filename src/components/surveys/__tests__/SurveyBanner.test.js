@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach } from 'vitest';
@@ -192,6 +193,19 @@ describe('SurveyBanner — expanded', () => {
 		);
 		expect(screen.queryByRole('button', { name: 'survey.submit' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'survey.next' })).not.toBeInTheDocument();
+	});
+
+	test('an external_survey question with an unsafe URL does not render a clickable link', async () => {
+		await renderExpanded({
+			stopSurvey: surveyWithHero({
+				type: 'external_survey',
+				label_text: 'Take our rider survey',
+				url: 'javascript:alert(1)'
+			})
+		});
+
+		expect(screen.queryByRole('link', { name: 'Take our rider survey' })).not.toBeInTheDocument();
+		expect(screen.getAllByText('Take our rider survey')).toHaveLength(2);
 	});
 
 	test('reads "next" when the survey has more questions', async () => {

@@ -63,6 +63,9 @@
 		"recents": "Kamakailan",
 		"clear_all": "I-clear Lahat",
 		"request_failed": "Hindi namin maabot ang serbisyo sa pagpaplano ng biyahe. Pakisubukang muli.",
+		"select_location_from_results": "Pumili ng lokasyon mula sa mga resulta ng paghahanap bago planuhin ang iyong biyahe.",
+		"location_selection_failed": "Hindi namin makumpirma ang lokasyong iyon. Pumili ng ibang resulta ng paghahanap.",
+		"no_matches": "Walang nahanap na tugma. Subukan ang ibang paghahanap.",
 		"invalid_shared_link": "Mukhang sira ang na-share na link ng biyaheng ito. Subukang planuhin muli ang biyahe."
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "Hindi ma-load ang rutang ito.",
 		"route_shape_failed": "Hindi maiguhit ang rutang ito sa mapa.",
 		"route_shape_partial": "May bahagi ng rutang ito na hindi naiguhit. Maaaring may kulang na segment sa mapa.",
+		"search_failed": "Hindi makumpleto ang paghahanap.",
 		"favorite_saved": "Na-save sa mga paborito.",
 		"favorite_removed": "Inalis sa mga paborito.",
 		"tap_to_retry": "I-tap para subukang muli.",
@@ -285,7 +289,9 @@
 		"available_languages": "Mga available na wika"
 	},
 	"map": {
-		"find_my_location": "Hanapin ang Aking Lokasyon"
+		"find_my_location": "Hanapin ang Aking Lokasyon",
+		"zoom_in": "Mag-zoom in",
+		"zoom_out": "Mag-zoom out"
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",

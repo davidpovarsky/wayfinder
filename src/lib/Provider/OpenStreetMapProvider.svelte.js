@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
 import { faBus } from '@fortawesome/free-solid-svg-icons';
@@ -17,6 +18,7 @@ import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { env } from '$env/dynamic/public';
@@ -25,6 +27,8 @@ import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
+
+/** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
 
 // OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
 // style, because dark's streets barely contrast with the background (#639).
@@ -109,6 +113,8 @@ export default class OpenStreetMapProvider {
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
+		this.zoomControlComponent = null;
+		this._destroyed = false;
 		this._darkTheme = this.maplibreLayer === DARK_STYLE;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
@@ -117,10 +123,12 @@ export default class OpenStreetMapProvider {
 
 	async initMap(element, options) {
 		if (!browser) return;
+		this._destroyed = false;
 
 		const leaflet = await import('leaflet');
 		await import('@maplibre/maplibre-gl-leaflet');
 		await import('leaflet-polylinedecorator');
+		if (this._destroyed) return;
 
 		this.L = leaflet.default;
 
@@ -130,7 +138,7 @@ export default class OpenStreetMapProvider {
 
 		this.map = this.L.map(element, { zoomControl: false }).setView([options.lat, options.lng], 14);
 
-		this.L.control.zoom({ position: 'bottomright' }).addTo(this.map);
+		this.addZoomControl();
 		// Record the applied style URL so setTheme() can skip a redundant layer
 		// rebuild when the theme already matches the boot style (see setTheme).
 		this.currentStyleUrl = styleUrl(this.maplibreLayer);
@@ -165,6 +173,29 @@ export default class OpenStreetMapProvider {
 			});
 		}
 		return this.L.maplibreGL({ style: url, interactive: true, dragRotate: false });
+	}
+
+	// Replaces Leaflet's built-in zoom control (disabled in initMap) so the
+	// buttons share the app's Button styles, dark mode, and translations.
+	addZoomControl() {
+		const control = this.L.control({ position: 'bottomright' });
+		control.onAdd = () => {
+			const container = this.L.DomUtil.create('div');
+			// Keep clicks and double-clicks on the buttons from reaching the map.
+			this.L.DomEvent.disableClickPropagation(container);
+			this.zoomControlComponent = mount(ZoomControl, {
+				target: container,
+				props: { mapProvider: this }
+			});
+			return container;
+		};
+		control.addTo(this.map);
+	}
+
+	removeZoomControl() {
+		if (!this.zoomControlComponent) return;
+		unmount(this.zoomControlComponent);
+		this.zoomControlComponent = null;
 	}
 
 	eventListeners(mapInstance, debouncedLoadMarkers) {
@@ -729,6 +760,24 @@ export default class OpenStreetMapProvider {
 		return this.map.getZoom();
 	}
 
+	getMaxZoom() {
+		return this.map?.getMaxZoom() ?? Infinity;
+	}
+
+	getMinZoom() {
+		return this.map?.getMinZoom() ?? 0;
+	}
+
+	onZoomChange(callback) {
+		const map = this.map;
+		map.on('zoomend zoomlevelschange', callback);
+		return () => map.off('zoomend zoomlevelschange', callback);
+	}
+
+	zoomBy(delta) {
+		this.map?.setZoom(this.map.getZoom() + delta);
+	}
+
 	_unmountMarker(marker) {
 		if (marker.component) {
 			unmount(marker.component);
@@ -1013,7 +1062,7 @@ export default class OpenStreetMapProvider {
 	 * clearAllPolylines never touch zones.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
 	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
-	 * @returns {any | null}
+	 * @returns {LeafletPolygonHandle | null}
 	 */
 	createPolygon(geometry, style = {}) {
 		if (!browser || !this.map) return null;
@@ -1349,6 +1398,7 @@ export default class OpenStreetMapProvider {
 	}
 
 	destroy() {
+		this._destroyed = true;
 		this.clearAllStopMarkers();
 		for (const marker of this.pinMarkers) this.removePinMarker(marker);
 		if (!this.map) return;
@@ -1359,6 +1409,7 @@ export default class OpenStreetMapProvider {
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
+		this.removeZoomControl();
 		this.map.remove?.();
 		this.map = null;
 		this.maplibreLayer = null;

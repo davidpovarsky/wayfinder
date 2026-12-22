@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	// @ts-check
 	import { msToTimeString } from '$lib/dateTimeFormat';
@@ -10,14 +11,14 @@
 		ChevronUp,
 		CircleArrowRight,
 		Clock,
-		Footprints,
 		Ruler
 	} from '@lucide/svelte';
-	import { faBus, faFerry, faTrain, faTrainSubway } from '@fortawesome/free-solid-svg-icons';
 	import AppIcon from '$components/icons/AppIcon.svelte';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
 	import { formatDistance } from '$lib/distanceUtils';
 	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
+	import { getLegModeIcon } from './legModeIcon';
+	import { walkStepHeading, walkStepInstruction } from './walkStep';
 
 	/**
 	 * @typedef {Object} Props
@@ -41,56 +42,67 @@
 	} = $props();
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 	let isWalking = $derived(leg.mode === 'WALK');
+	let intermediateStops = $derived(isWalking ? [] : (leg.intermediateStops ?? []));
+	let routeLabel = $derived(isWalking ? '' : leg.routeShortName || leg.routeLongName);
 
 	// Route color properties (from OTP API)
 	let hasRouteColor = $derived(!isWalking && !!leg.routeColor);
 	let routeColorHex = $derived(hasRouteColor ? `#${leg.routeColor}` : null);
 	let routeTextColorHex = $derived(leg.routeTextColor ? `#${leg.routeTextColor}` : '#ffffff');
 
-	// Get icon and colors based on transport mode
+	// Get colors based on transport mode; the icon comes from getLegModeIcon
 	/** @param {string} mode */
 	function getModeConfig(mode) {
 		switch (mode) {
 			case 'WALK':
 				return {
-					icon: Footprints,
 					iconColor: 'text-blue-600',
 					bgColor: 'bg-blue-100 dark:bg-blue-900/50'
 				};
 			case 'BUS':
+			case 'TROLLEYBUS':
+			case 'COACH':
 				return {
-					icon: faBus,
 					iconColor: 'text-brand-accent',
 					bgColor: 'bg-green-100 dark:bg-green-900/50'
 				};
 			case 'TRAIN':
 			case 'RAIL':
 				return {
-					icon: faTrain,
 					iconColor: 'text-red-600',
 					bgColor: 'bg-red-100 dark:bg-red-900/50'
 				};
 			case 'FERRY':
 				return {
-					icon: faFerry,
 					iconColor: 'text-cyan-600',
 					bgColor: 'bg-cyan-100 dark:bg-cyan-900/50'
 				};
 			case 'LIGHT_RAIL':
+			case 'SUBWAY':
+			case 'MONORAIL':
 				return {
-					icon: faTrainSubway,
 					iconColor: 'text-purple-600',
 					bgColor: 'bg-purple-100 dark:bg-purple-900/50'
 				};
 			case 'TRAM':
 				return {
-					icon: faTrainSubway,
 					iconColor: 'text-orange-600',
 					bgColor: 'bg-orange-100 dark:bg-orange-900/50'
 				};
+			case 'CABLE_CAR':
+			case 'GONDOLA':
+			case 'FUNICULAR':
+				return {
+					iconColor: 'text-amber-600',
+					bgColor: 'bg-amber-100 dark:bg-amber-900/50'
+				};
+			case 'AIRPLANE':
+				return {
+					iconColor: 'text-sky-600',
+					bgColor: 'bg-sky-100 dark:bg-sky-900/50'
+				};
 			default:
 				return {
-					icon: null,
 					iconColor: 'text-gray-600',
 					bgColor: 'bg-gray-100 dark:bg-gray-800'
 				};
@@ -98,6 +110,7 @@
 	}
 
 	let modeConfig = $derived(getModeConfig(leg.mode));
+	let modeIcon = $derived(getLegModeIcon(leg.mode));
 
 	// Computed style/class pairs to avoid template duplication
 	let colorStyles = $derived.by(() => {
@@ -144,24 +157,22 @@
 		class="relative z-10 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full shadow-md ring-4 ring-white dark:ring-gray-900 {colorStyles.iconClass}"
 		style={colorStyles.iconStyle}
 	>
-		{#if modeConfig.icon}
-			<!-- Lucide walking icon sizes by box; FA transit glyphs size by font-size. -->
-			<AppIcon
-				icon={modeConfig.icon}
-				class="{colorStyles.iconColorClass} {isWalking ? 'h-5 w-5' : 'text-lg'}"
-				style={colorStyles.iconColor ? `color: ${colorStyles.iconColor}` : ''}
-			/>
-		{/if}
+		<!-- Lucide walking icon sizes by box; FA transit glyphs size by font-size. -->
+		<AppIcon
+			icon={modeIcon}
+			class="{colorStyles.iconColorClass} {isWalking ? 'h-5 w-5' : 'text-lg'}"
+			style={colorStyles.iconColor ? `color: ${colorStyles.iconColor}` : ''}
+		/>
 	</div>
 
 	<!-- Content -->
 	<div class="ml-4 flex-1 pt-1">
 		<!-- Header: Headsign + route badge -->
 		<div class="flex flex-wrap items-center gap-2">
-			{#if !isWalking && leg.routeShortName}
+			{#if routeLabel}
 				<span class={colorStyles.badgeClass} style={colorStyles.badgeStyle}>
-					{$t('route')}
-					{leg.routeShortName}
+					{#if leg.routeShortName}{$t('route')}{/if}
+					{routeLabel}
 				</span>
 			{/if}
 			<span class="font-semibold text-gray-900 dark:text-white">{leg.headsign}</span>
@@ -200,7 +211,7 @@
 				<Ruler class="h-3.5 w-3.5 shrink-0 text-gray-400" />
 				<span
 					>{$t('trip-planner.distance')}
-					{formatDistance(leg.distance, $effectiveDistanceUnit, $t)}</span
+					{formatDistance(leg.distance, $effectiveDistanceUnit, $t, $locale)}</span
 				>
 			</div>
 			<div class="flex items-center gap-2.5">
@@ -244,27 +255,63 @@
 					{#each leg.steps as step}
 						<div class="text-sm">
 							<div class="font-medium text-gray-800 dark:text-gray-200">
+								<!-- The Israel adapter puts a complete Hebrew instruction in streetName. -->
 								{#if /[\u0590-\u05ff]/.test(step.streetName || '')}
 									{step.streetName}
 								{:else}
-									{step.relativeDirection} on {step.streetName}
+									{walkStepInstruction(step, $t)}
 								{/if}
 							</div>
 							<div class="mt-1 flex flex-wrap gap-x-4 text-gray-500 dark:text-gray-400">
 								<span class="flex items-center gap-1.5">
 									<Ruler class="h-3.5 w-3.5 shrink-0" />
-									{formatDistance(step.distance, $effectiveDistanceUnit, $t)}
+									{formatDistance(step.distance, $effectiveDistanceUnit, $t, $locale)}
 								</span>
 								{#if step.absoluteDirection}
 									<span class="flex items-center gap-1.5">
 										<CircleArrowRight class="rotate-rtl h-3.5 w-3.5 shrink-0" />
-										{step.absoluteDirection}
+										{walkStepHeading(step, $t)}
 									</span>
 								{/if}
 							</div>
 						</div>
 					{/each}
 				</div>
+			{/if}
+		{/if}
+
+		<!-- Intermediate stops toggle -->
+		{#if intermediateStops.length > 0}
+			<button
+				class="mt-3 flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-brand-accent transition-colors hover:bg-gray-100 dark:text-brand dark:hover:bg-gray-800"
+				aria-expanded={!!expandedSteps[index]}
+				onclick={() => toggleSteps(index)}
+			>
+				{#if expandedSteps[index]}
+					<ChevronUp class="h-3 w-3 transition-transform duration-200" />
+				{:else}
+					<ChevronDown class="h-3 w-3 transition-transform duration-200" />
+				{/if}
+				{$t('trip_details.collapsed_stops', { values: { count: intermediateStops.length } })}
+			</button>
+
+			{#if expandedSteps[index]}
+				<ol
+					class="mt-3 space-y-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800/50"
+					transition:slide={{ duration: 200 }}
+				>
+					{#each intermediateStops as stop, stopIndex (stopIndex)}
+						{@const stopTime = stop.departure ?? stop.arrival}
+						<li class="flex items-baseline justify-between gap-3">
+							<span class="text-gray-800 dark:text-gray-200">{stop.name ?? '—'}</span>
+							{#if stopTime != null}
+								<span class="shrink-0 text-gray-500 tabular-nums dark:text-gray-400">
+									{msToTimeString(stopTime, regionTz)}
+								</span>
+							{/if}
+						</li>
+					{/each}
+				</ol>
 			{/if}
 		{/if}
 	</div>

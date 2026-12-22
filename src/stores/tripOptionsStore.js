@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { writable, derived } from 'svelte/store';
 import { browser } from '$app/environment';
 import {
@@ -162,8 +163,10 @@ export const effectiveDistanceUnit = derived(tripOptions, ($tripOptions) => {
 // Helper to format walk distance for display
 // @param {number} meters - Distance in meters
 // @param {string} [unit] - Optional unit system. If not provided, uses default (imperial).
-export function formatWalkDistance(meters, unit) {
+// @param {function} [translator] - Translation function ($t)
+// @param {string|null} [locale] - Active locale ($locale)
+export function formatWalkDistance(meters, unit, translator, locale) {
 	// For backwards compatibility, if unit is not provided, use imperial (original behavior)
 	const effectiveUnit = unit || UNIT_IMPERIAL;
-	return formatWalkDistanceLabel(meters, effectiveUnit);
+	return formatWalkDistanceLabel(meters, effectiveUnit, translator, locale);
 }

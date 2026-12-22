@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { error } from '@sveltejs/kit';
 import { convertToISO8601 } from '$lib/dateTimeFormat';
 
@@ -38,9 +39,16 @@ query planTrip(
             lon
             arrival { scheduledTime estimated { time } }
           }
+          intermediatePlaces {
+            name
+            lat
+            lon
+            arrival { scheduledTime estimated { time } }
+            departure { scheduledTime estimated { time } }
+          }
           route { shortName longName color textColor }
           legGeometry { points }
-          steps { relativeDirection streetName distance absoluteDirection }
+          steps { relativeDirection streetName bogusName distance absoluteDirection }
         }
       }
     }
@@ -65,6 +73,7 @@ query planTrip(
  * @property {boolean|null} [interlineWithPreviousLeg]
  * @property {GraphQLPlanPlace|null} [from]
  * @property {GraphQLPlanPlace|null} [to]
+ * @property {(GraphQLPlanPlace|null)[]|null} [intermediatePlaces] - Null for non-transit legs
  * @property {{ shortName?: string|null, longName?: string|null, color?: string|null, textColor?: string|null }|null} [route]
  * @property {{ points?: string|null }|null} [legGeometry]
  * @property {import('$lib/types').ItineraryStep[]|null} [steps]
@@ -84,14 +93,44 @@ query planTrip(
  */
 
 /**
+ * A LegTime as epoch milliseconds, preferring the real-time estimate.
+ *
+ * @param {GraphQLPlanPlace['arrival']} legTime
+ * @returns {number|undefined}
+ */
+function legTimeToMs(legTime) {
+	const time = legTime?.estimated?.time || legTime?.scheduledTime;
+	return time ? new Date(time).getTime() : undefined;
+}
+
+// Values of OTP 2.x's `TransitMode` enum
+const TRANSIT_MODES = new Set([
+	'AIRPLANE',
+	'BUS',
+	'CABLE_CAR',
+	'CARPOOL',
+	'COACH',
+	'FERRY',
+	'FUNICULAR',
+	'GONDOLA',
+	'MONORAIL',
+	'RAIL',
+	'SNOW_AND_ICE',
+	'SUBWAY',
+	'TAXI',
+	'TRAM',
+	'TROLLEYBUS'
+]);
+
+/**
  * Convert comma-separated mode string (e.g. "TRANSIT,WALK") to GraphQL modes input.
- * When "TRANSIT" is present, expands to BUS, RAIL, FERRY, and TRAM.
- * SUBWAY is intentionally excluded from the "TRANSIT" umbrella but can be
- * specified individually (e.g., "SUBWAY,WALK") for servers that support it.
+ * When "TRANSIT" is present, transit modes are left unset so OTP uses all of them.
  * Individual transit modes can also be specified directly for finer control.
+ * With no transit requested at all, only a direct (street) search is done; OTP
+ * would otherwise treat unset transit modes as "all of them".
  *
  * @param {string} modeString - Comma-separated transport modes
- * @returns {{ direct: string[], transit?: { transit: Array<{mode: string}> } }}
+ * @returns {{ direct: string[], directOnly?: boolean, transit?: { transit: Array<{mode: string}> } }}
  */
 function convertModesToGraphQL(modeString) {
 	const modes = modeString.split(',').map((m) => m.trim().toUpperCase());
@@ -106,19 +145,12 @@ function convertModesToGraphQL(modeString) {
 
 	const result = { direct };
 
-	if (hasTransit) {
-		result.transit = {
-			transit: [{ mode: 'BUS' }, { mode: 'RAIL' }, { mode: 'FERRY' }, { mode: 'TRAM' }]
-		};
-	} else {
-		const transitModes = [];
-		for (const mode of modes) {
-			if (['BUS', 'RAIL', 'FERRY', 'TRAM', 'SUBWAY'].includes(mode)) {
-				transitModes.push({ mode });
-			}
-		}
+	if (!hasTransit) {
+		const transitModes = modes.filter((m) => TRANSIT_MODES.has(m)).map((mode) => ({ mode }));
 		if (transitModes.length > 0) {
 			result.transit = { transit: transitModes };
+		} else if (direct.length > 0) {
+			result.directOnly = true;
 		}
 	}
 
@@ -259,6 +291,16 @@ export function mapGraphQLResponse(graphqlData) {
 
 			if (fromTime) mapped.startTime = new Date(fromTime).getTime();
 			if (toTime) mapped.endTime = new Date(toTime).getTime();
+			if (leg.intermediatePlaces?.length) {
+				// Same shape as OTP 1.x `intermediateStops` (times in epoch ms)
+				mapped.intermediateStops = leg.intermediatePlaces.filter(Boolean).map((place) => ({
+					name: place.name,
+					lat: place.lat,
+					lon: place.lon,
+					arrival: legTimeToMs(place.arrival),
+					departure: legTimeToMs(place.departure)
+				}));
+			}
 			if (leg.route) {
 				mapped.routeShortName = leg.route.shortName;
 				mapped.routeLongName = leg.route.longName;

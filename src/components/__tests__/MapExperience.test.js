@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { test, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 
@@ -39,7 +40,13 @@ vi.mock('$components/search/SearchPane.svelte', () => ({
 }));
 
 vi.mock('$components/search/CollapsedSearchField.svelte', () => ({ default: () => ({}) }));
-vi.mock('$components/routes/RouteModal.svelte', () => ({ default: () => ({}) }));
+let capturedRouteModalProps = null;
+vi.mock('$components/routes/RouteModal.svelte', () => ({
+	default: function RouteModal(anchor, props) {
+		capturedRouteModalProps = props;
+		return {};
+	}
+}));
 vi.mock('$components/routes/ViewAllRoutesModal.svelte', () => ({ default: () => ({}) }));
 let capturedTripPlanModalProps = null;
 vi.mock('$components/trip-planner/TripPlanModal.svelte', () => ({
@@ -101,7 +108,18 @@ vi.mock('$lib/vehicleUtils.js', () => ({ clearVehicleMarkersMap: vi.fn() }));
 vi.mock('$app/navigation', () => ({
 	pushState: vi.fn(),
 	replaceState: vi.fn(),
-	afterNavigate: vi.fn()
+	afterNavigate: vi.fn(),
+	preloadData: vi.fn()
+}));
+
+// Captures onStopClick so the favorites tests below can open a saved stop the way
+// the floating control does.
+let capturedFavoritesProps = null;
+vi.mock('$components/favorites/FavoritesFloatingControl.svelte', () => ({
+	default: function FavoritesFloatingControl(anchor, props) {
+		capturedFavoritesProps = props;
+		return {};
+	}
 }));
 
 // The global vitest-setup svelte-i18n mock omits isLoading, which MapExperience's
@@ -153,13 +171,19 @@ function setPage(next) {
 	pageStore.set(next);
 }
 
-global.fetch = vi.fn(async () => ({ ok: false, status: 204 })); // loadAlerts no-op
+const defaultFetchImpl = async () => ({ ok: false, status: 204 }); // loadAlerts no-op
+global.fetch = vi.fn(defaultFetchImpl);
 
 import { tick } from 'svelte';
-import { pushState } from '$app/navigation';
+import { get } from 'svelte/store';
+import { pushState, replaceState, preloadData } from '$app/navigation';
 import MapExperience from '$components/MapExperience.svelte';
 import { createReactiveStop } from './support/reactiveStop.svelte.js';
 import { clearVehicleMarkersMap } from '$lib/vehicleUtils.js';
+import analytics from '$lib/Insights';
+import { surveyStore } from '$stores/surveyStore';
+import { userLocation } from '$src/stores/userLocationStore.js';
+import { env } from '$env/dynamic/public';
 
 const STOP = { id: '1_75403', lat: 47.6, lon: -122.3, name: 'Pine St & 3rd Ave' };
 const STOP_B = { id: '1_99999', lat: 47.61, lon: -122.31, name: 'Other St & 4th Ave' };
@@ -197,8 +221,59 @@ function arrivalsPayload(stopId, routes) {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	global.fetch.mockImplementation(defaultFetchImpl);
+	surveyStore.set(null);
+	userLocation.set({ lat: null, lng: null });
 	capturedTripPlanModalProps = null;
+	capturedRouteModalProps = null;
 	capturedAlertsModalProps = null;
+});
+
+test('reports distance using current userLocation when stop is opened after mount', async () => {
+	const reportStopViewedSpy = vi.spyOn(analytics, 'reportStopViewed').mockResolvedValue(undefined);
+
+	setPage({
+		url: new URL('https://example.com/'),
+		params: {},
+		route: { id: '/(map)' },
+		state: {},
+		data: {}
+	});
+
+	render(MapExperience);
+
+	// Simulate geolocation resolving after mount
+	userLocation.set({ lat: 47.6, lng: -122.3 });
+	await tick();
+
+	// Open a stop after mount
+	setPage({
+		url: new URL('https://example.com/map/stops/1_75403'),
+		params: {},
+		route: { id: '/(map)' },
+		state: { stopData: STOP },
+		data: {}
+	});
+	await tick();
+
+	expect(reportStopViewedSpy).toHaveBeenCalledWith('1_75403', 'User Distance: 00000-00050m');
+});
+
+test('reports stop view without distance when userLocation is null', async () => {
+	const reportStopViewedSpy = vi.spyOn(analytics, 'reportStopViewed').mockResolvedValue(undefined);
+
+	setPage({
+		url: new URL('https://example.com/map/stops/1_75403'),
+		params: {},
+		route: { id: '/(map)' },
+		state: { stopData: STOP },
+		data: {}
+	});
+
+	render(MapExperience);
+	await tick();
+
+	expect(reportStopViewedSpy).toHaveBeenCalledWith('1_75403', undefined);
 });
 
 test('does not render AlertsModal before an alert loads (null-alert SSR crash regression)', async () => {
@@ -352,6 +427,43 @@ test('clearing the selection resets the route flags an expanded row left behind'
 	});
 });
 
+test('expanding an arrival row shows its region time in the stop popup', () => {
+	// 2026-03-08 is a spring-forward day in America/Los_Angeles, so the time since
+	// midnight runs an hour behind the clock.
+	env.PUBLIC_OBA_TIMEZONE = 'America/Los_Angeles';
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		const updatePopupContent = vi.fn();
+		capturedMapContainerProps.mapProvider.updatePopupContent = updatePopupContent;
+
+		capturedSheetProps.tripSelected({
+			detail: {
+				tripId: 'trip_1',
+				routeId: 'route_1',
+				routeShortName: 'C',
+				predictedArrivalTime: Date.parse('2026-03-08T15:35:00-07:00'),
+				scheduledArrivalTime: Date.parse('2026-03-08T15:34:00-07:00')
+			}
+		});
+		expect(updatePopupContent).toHaveBeenLastCalledWith(STOP, 15 * 3600 + 35 * 60);
+
+		// No prediction: falls back to the schedule.
+		capturedSheetProps.tripSelected({
+			detail: {
+				tripId: 'trip_2',
+				routeId: 'route_1',
+				routeShortName: 'C',
+				predictedArrivalTime: 0,
+				scheduledArrivalTime: Date.parse('2026-11-28T16:05:00-08:00')
+			}
+		});
+		expect(updatePopupContent).toHaveBeenLastCalledWith(STOP, 16 * 3600 + 5 * 60);
+	} finally {
+		delete env.PUBLIC_OBA_TIMEZONE;
+	}
+});
+
 test('selecting a route from an open stop sheet survives the resulting stop-close teardown', async () => {
 	setPage(pageWithStop());
 	render(MapExperience);
@@ -404,6 +516,48 @@ test('clearing the selection empties the module-level vehicle marker map', async
 	setPage(pageWithoutStop());
 
 	await vi.waitFor(() => expect(clearVehicleMarkersMap).toHaveBeenCalled());
+});
+
+async function renderWithOpenRoute() {
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await tick();
+
+	const provider = capturedMapContainerProps.mapProvider;
+	capturedSearchPaneProps.handleRouteSelected({
+		route: { id: 'route_1', shortName: 'C' },
+		polylines: [],
+		stops: [],
+		currentIntervalId: null
+	});
+	await tick();
+
+	provider.clearVehicleMarkers.mockClear();
+	clearVehicleMarkersMap.mockClear();
+	return provider;
+}
+
+test('closing RouteModal clears both map vehicle markers and vehicleMarkersMap', async () => {
+	const provider = await renderWithOpenRoute();
+
+	capturedRouteModalProps.closePane();
+	await tick();
+
+	expect(provider.clearVehicleMarkers).toHaveBeenCalledOnce();
+	expect(clearVehicleMarkersMap).toHaveBeenCalledOnce();
+	expect(capturedMapContainerProps.selectedRoute).toBeNull();
+	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+});
+
+test('superseding RouteModal with a stop clears both map vehicle markers and vehicleMarkersMap', async () => {
+	const provider = await renderWithOpenRoute();
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(provider.clearVehicleMarkers).toHaveBeenCalled());
+
+	expect(clearVehicleMarkersMap).toHaveBeenCalledOnce();
+	expect(capturedMapContainerProps.selectedRoute).toBeNull();
+	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
 });
 
 // Finding 2: the whole point of lifting stopArrivals is to feed activeRoutes and
@@ -546,6 +700,7 @@ test('opening an on-demand sheet clears an open route modal', async () => {
 	expect(provider.clearAllPolylines).toHaveBeenCalled();
 	expect(provider.removeStopMarkers).toHaveBeenCalled();
 	expect(provider.clearVehicleMarkers).toHaveBeenCalled();
+	expect(clearVehicleMarkersMap).toHaveBeenCalled();
 });
 
 test('opening an on-demand sheet gives it the stop sheet layout', async () => {
@@ -626,7 +781,7 @@ test('closing the mobile itinerary sheet keeps the plan form instead of returnin
 			}
 		});
 		await tick();
-		expect(capturedTripPlanModalProps.hasPlanned).toBe(true);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(true);
 		expect(capturedTripPlanModalProps.itineraries).toHaveLength(1);
 
 		dispatch = vi.spyOn(window, 'dispatchEvent');
@@ -639,7 +794,7 @@ test('closing the mobile itinerary sheet keeps the plan form instead of returnin
 		// Sheet stays open on the Plan tab, so the form is not remounted empty in SearchPane.
 		expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
 		expect(capturedTripPlanModalProps.itineraries).toEqual([]);
-		expect(capturedTripPlanModalProps.hasPlanned).toBe(false);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
 		expect(capturedTripPlanModalProps.error).toBeNull();
 		expect(capturedMapContainerProps.mapProvider.clearAllPolylines).toHaveBeenCalled();
 
@@ -670,7 +825,7 @@ test('closing the mobile sheet after an empty plan keeps the form', async () => 
 			data: { plan: { itineraries: [] } }
 		});
 		await tick();
-		expect(capturedTripPlanModalProps.hasPlanned).toBe(true);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(true);
 		expect(capturedTripPlanModalProps.itineraries).toEqual([]);
 		expect(capturedTripPlanModalProps.error).toBeNull();
 
@@ -681,7 +836,7 @@ test('closing the mobile sheet after an empty plan keeps the form', async () => 
 		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'tripPlanModalClosed' }));
 		expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'openStopsTab' }));
 		expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
-		expect(capturedTripPlanModalProps.hasPlanned).toBe(false);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
 	} finally {
 		dispatch?.mockRestore();
 		restoreViewport();
@@ -710,4 +865,176 @@ test('closing the mobile plan sheet with nothing planned still returns to Stops'
 		dispatch?.mockRestore();
 		restoreViewport();
 	}
+});
+
+const MAP_ONLY_SURVEY = {
+	id: 'map-1',
+	show_on_map: true,
+	show_on_stops: false,
+	always_visible: true
+};
+
+const STOP_ONLY_SURVEY = {
+	id: 'stop-1',
+	show_on_map: false,
+	show_on_stops: true,
+	visible_stop_list: [STOP.id],
+	always_visible: false
+};
+
+function mockSurveyFetches(surveysOrHandler) {
+	global.fetch.mockImplementation(async (url) => {
+		if (!String(url).startsWith('/api/oba/surveys')) {
+			return { ok: false, status: 204 };
+		}
+		if (typeof surveysOrHandler === 'function') {
+			return surveysOrHandler();
+		}
+		return { ok: true, status: 200, json: async () => ({ surveys: surveysOrHandler }) };
+	});
+}
+
+test('restores the map survey when closing the stop sheet after opening a stop', async () => {
+	mockSurveyFetches([MAP_ONLY_SURVEY]);
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toBeNull());
+
+	capturedSheetProps.closePane();
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+});
+
+test('restores the map survey on browser back from a stop with a stop-only survey', async () => {
+	mockSurveyFetches([MAP_ONLY_SURVEY, STOP_ONLY_SURVEY]);
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(STOP_ONLY_SURVEY));
+
+	// Simulate browser Back clearing page.state without invoking closePane().
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+});
+
+test('keeps the map survey if a slow stop survey fetch settles after closing the stop', async () => {
+	let surveyFetchCount = 0;
+	let resolveSlowStopSurvey;
+	const slowStopSurveyPromise = new Promise((resolve) => {
+		resolveSlowStopSurvey = resolve;
+	});
+
+	mockSurveyFetches(() => {
+		surveyFetchCount += 1;
+		if (surveyFetchCount === 2) {
+			return slowStopSurveyPromise;
+		}
+		return { ok: true, status: 200, json: async () => ({ surveys: [MAP_ONLY_SURVEY] }) };
+	});
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(surveyFetchCount).toBe(2));
+
+	capturedSheetProps.closePane();
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(surveyFetchCount).toBe(3));
+	await tick();
+
+	resolveSlowStopSurvey({
+		ok: true,
+		status: 200,
+		json: async () => ({ surveys: [MAP_ONLY_SURVEY, STOP_ONLY_SURVEY] })
+	});
+	await Promise.resolve();
+	await tick();
+
+	expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY);
+});
+
+function emptyMapPage() {
+	return {
+		url: new URL('https://example.com/'),
+		params: {},
+		route: { id: '/(map)' },
+		state: {},
+		data: {}
+	};
+}
+
+// pushState is mocked, so mirror what SvelteKit does with the shallow route: the
+// page store now carries the pushed state.
+function followPushState() {
+	pushState.mockImplementationOnce((url, state) => {
+		setPage({ ...emptyMapPage(), url: new URL(`https://example.com${url}`), state });
+	});
+}
+
+test('a favorite saved without routeIds opens at once, then gets the full stop', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	const fullStop = { ...STOP, routeIds: ['1_100479'] };
+	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
+
+	expect(pushState).toHaveBeenCalledTimes(1);
+	expect(pushState.mock.calls[0][1].stopData).toEqual({ type: 'stop', ...STOP });
+	expect(preloadData).toHaveBeenCalledWith('/map/stops/1_75403');
+	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
+});
+
+test('a favorite that already has routeIds is still refreshed with the full stop', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	const fullStop = { ...STOP, routeIds: ['1_100479'], onDemandServiceIds: ['1_flex'] };
+	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP, routeIds: ['1_100479'] });
+
+	expect(pushState).toHaveBeenCalledTimes(1);
+	expect(preloadData).toHaveBeenCalledWith('/map/stops/1_75403');
+	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
+});
+
+test('a slow stop load does not replace a stop the rider has since switched to', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	preloadData.mockImplementationOnce(async () => {
+		// The rider opened another stop while this one was loading.
+		setPage({ ...emptyMapPage(), state: { stopData: STOP_B } });
+		return { type: 'loaded', status: 200, data: { stopData: { ...STOP, routeIds: ['1_1'] } } };
+	});
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
+
+	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
 });

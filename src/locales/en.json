@@ -39,6 +39,42 @@
 		"trip_itineraries": "Trip Itineraries",
 		"show_steps": "Show Steps",
 		"hide_steps": "Hide Steps",
+		"step": {
+			"depart": "Start on {street}",
+			"hard_left": "Turn sharp left on {street}",
+			"left": "Turn left on {street}",
+			"slightly_left": "Turn slightly left on {street}",
+			"continue": "Continue on {street}",
+			"slightly_right": "Turn slightly right on {street}",
+			"right": "Turn right on {street}",
+			"hard_right": "Turn sharp right on {street}",
+			"circle_clockwise": "Go clockwise around the roundabout on {street}",
+			"circle_counterclockwise": "Go counterclockwise around the roundabout on {street}",
+			"elevator": "Take the elevator to {street}",
+			"uturn_left": "Make a left U-turn on {street}",
+			"uturn_right": "Make a right U-turn on {street}",
+			"enter_station": "Enter the station at {street}",
+			"exit_station": "Exit the station at {street}",
+			"follow_signs": "Follow the signs to {street}"
+		},
+		"step_no_street": {
+			"depart": "Start",
+			"hard_left": "Turn sharp left",
+			"left": "Turn left",
+			"slightly_left": "Turn slightly left",
+			"continue": "Continue",
+			"slightly_right": "Turn slightly right",
+			"right": "Turn right",
+			"hard_right": "Turn sharp right",
+			"circle_clockwise": "Go clockwise around the roundabout",
+			"circle_counterclockwise": "Go counterclockwise around the roundabout",
+			"elevator": "Take the elevator",
+			"uturn_left": "Make a left U-turn",
+			"uturn_right": "Make a right U-turn",
+			"enter_station": "Enter the station",
+			"exit_station": "Exit the station",
+			"follow_signs": "Follow the signs"
+		},
 		"options": "Options",
 		"trip_options": "Trip Options",
 		"cancel": "Cancel",
@@ -72,7 +108,16 @@
 		"recents": "Recents",
 		"clear_all": "Clear All",
 		"request_failed": "We couldn't reach the trip planning service. Please try again.",
+		"select_location_from_results": "Choose a location from the search results before planning your trip.",
+		"location_selection_failed": "We couldn’t confirm that location. Please choose a different search result.",
+		"no_matches": "No matches found. Try a different search.",
 		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
+
+		"pinned_trips": "Pinned Trips",
+		"pin_trip": "Pin trip from {from} to {to}",
+		"remove_pinned_trip": "Remove pinned trip",
+		"pinned_trip": "Use pinned trip from {from} to {to}",
+		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first.",
 		"show_map": "Show map",
 		"show_details": "Trip details",
 		"planned_boarding_approach": "Planned bus route before boarding (not live)"
@@ -102,6 +147,8 @@
 		"for_a_list_of_available_routes": "for a list of available routes",
 		"search_for_routes": "Search for routes...",
 		"no_routes_found": "No routes found",
+		"routes_load_failed": "Couldn't load routes. Please try again.",
+		"retry": "Try again",
 		"all_routes": "All Routes",
 		"clear": "Clear",
 		"collapse": "Collapse search"
@@ -184,6 +231,7 @@
 		"route_load_failed": "Couldn't load this route.",
 		"route_shape_failed": "Couldn't draw this route on the map.",
 		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
+		"search_failed": "Couldn't complete your search.",
 		"favorite_saved": "Saved to favorites.",
 		"favorite_removed": "Removed from favorites.",
 		"tap_to_retry": "Tap to retry.",
@@ -229,6 +277,7 @@
 		"view_schedule": "View Schedule",
 		"no_am_schedules_available": "No AM schedules available",
 		"no_pm_schedules_available": "No PM schedules available",
+		"after_midnight": "After midnight",
 		"minutes": "Minutes",
 		"hour": "Hour",
 		"show_all_routes": "Show All Routes",
@@ -263,6 +312,8 @@
 		"no_summary": "No summary available for this alert",
 		"no_description": "No detailed description available for this alert",
 		"page": "Page",
+		"previous_page": "Previous page",
+		"next_page": "Next page",
 		"show": "Show",
 		"hide": "Hide",
 		"open_alert": "Open {severity} service alert details: {summary}",
@@ -317,7 +368,9 @@
 		"available_languages": "Available languages"
 	},
 	"map": {
-		"find_my_location": "Find My Location"
+		"find_my_location": "Find My Location",
+		"zoom_in": "Zoom In",
+		"zoom_out": "Zoom Out"
 	},
 	"context-menu": {
 		"start_here": "Start Here",
@@ -350,6 +403,7 @@
 		"unavailable": "Trip details are not available at the moment.",
 		"route_stops_only": "Official route stop sequence. Trip-specific stop arrival times are not available.",
 		"live_vehicle": "Live · vehicle {vehicleId}",
+		"previous_trip": "Vehicle is finishing a previous trip",
 		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
 	},
 	"ondemand": {

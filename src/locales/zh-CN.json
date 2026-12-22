@@ -63,6 +63,9 @@
 		"recents": "最近",
 		"clear_all": "全部清除",
 		"request_failed": "无法连接行程规划服务，请稍后重试。",
+		"select_location_from_results": "规划行程前，请从搜索结果中选择一个地点。",
+		"location_selection_failed": "无法确认该地点，请选择其他搜索结果。",
+		"no_matches": "未找到匹配项，请尝试其他搜索。",
 		"invalid_shared_link": "此行程分享链接似乎已失效，请重新规划行程。"
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "无法加载该线路。",
 		"route_shape_failed": "无法在地图上绘制该线路。",
 		"route_shape_partial": "该线路部分路段无法绘制，地图上可能缺少一段。",
+		"search_failed": "无法完成搜索。",
 		"favorite_saved": "已添加到收藏。",
 		"favorite_removed": "已从收藏中移除。",
 		"tap_to_retry": "点击重试。",
@@ -285,7 +289,9 @@
 		"available_languages": "可用语言"
 	},
 	"map": {
-		"find_my_location": "查找我的位置"
+		"find_my_location": "查找我的位置",
+		"zoom_in": "放大",
+		"zoom_out": "缩小"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

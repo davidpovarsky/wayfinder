@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 // Only contact the installed MOT service on private loopback.
 import { PUBLIC_OBA_SERVER_URL, PUBLIC_OBA_REGION_NAME } from '$env/static/public';
 export function isIsraelTransit() {

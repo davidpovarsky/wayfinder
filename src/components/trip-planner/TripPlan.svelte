@@ -1,11 +1,13 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	import { debounce } from '$lib/utils';
 	import { onMount, onDestroy } from 'svelte';
+	import { Button } from '$components/ui/button/';
 	import TripPlanSearchField from './TripPlanSearchField.svelte';
 	import OptionsPill from './OptionsPill.svelte';
 	import { browser } from '$app/environment';
-	import { t } from 'svelte-i18n';
-	import { ArrowLeftRight, History } from '@lucide/svelte';
+	import { locale, t } from 'svelte-i18n';
+	import { ArrowLeftRight, Circle, History, LoaderCircle, MapPin } from '@lucide/svelte';
 	import {
 		tripOptions,
 		showTripOptionsModal,
@@ -18,6 +20,7 @@
 	import { createRequestFromTripOptions, buildOTPParams, validateCoordinates } from '$lib/otp';
 	import { swapTripLocations, clearTripPlanPins } from '$lib/tripPlanUtils';
 	import { recentTrips } from '$stores/recentTripsStore';
+	import { pinnedTrips, isMatch } from '$stores/pinnedTripsStore';
 	import RecentTripsList from './RecentTripsList.svelte';
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -25,10 +28,12 @@
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
-	let { handleTripPlan, mapProvider, clearTripItineraries } = $props();
+	let { handleTripPlan, mapProvider, clearTripItineraries, tripPlanAttempted } = $props();
 
 	let fromPlace = $state('');
 	let toPlace = $state('');
+	let fromQuery = $state('');
+	let toQuery = $state('');
 	let fromResults = $state([]);
 	let toResults = $state([]);
 	let selectedFrom = $state(null);
@@ -38,11 +43,38 @@
 	let sharedRankBy = $state(undefined);
 	let isLoadingFrom = $state(false);
 	let isLoadingTo = $state(false);
+	let isLookupPendingFrom = $state(false);
+	let isLookupPendingTo = $state(false);
+	let fromResultsDismissed = $state(false);
+	let toResultsDismissed = $state(false);
+	let fromNoResults = $state(false);
+	let toNoResults = $state(false);
+
+	// Separate from isLoading*: those track autocomplete, while these track the
+	// geocode after a suggestion is picked, during which selectedFrom/selectedTo
+	// still hold the previous coordinates.
+	let isGeocodingFrom = $state(false);
+	let isGeocodingTo = $state(false);
+	let isGeocoding = $derived(isGeocodingFrom || isGeocodingTo);
+	let fromLocationError = $state('');
+	let toLocationError = $state('');
+
+	// The field was typed in without picking a new location. Plan waits for a pick
+	// so the fields always show the locations being planned.
+	let isFromEdited = $derived(fromQuery !== fromPlace);
+	let isToEdited = $derived(toQuery !== toPlace);
+
 	let fromMarker;
 	let toMarker;
 	let loading = $state(false);
+
+	const canPlan = $derived(
+		!!selectedFrom && !!selectedTo && !isFromEdited && !isToEdited && !isGeocoding && !loading
+	);
+
 	let fromRequestId = 0;
 	let toRequestId = 0;
+	let planRequestId = 0;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
 	let fromReverseRequestId = 0;
@@ -52,6 +84,8 @@
 	// A separate epoch for each field rejects late replies after edit,
 	// replace, swap, clearing the field or unmount.
 	async function resolveCoordinateLabel(coords, isFrom) {
+		// Only the Israel deployment has a reverse geocoder behind this endpoint.
+		if (env.PUBLIC_OBA_REGION_NAME !== 'ישראל') return;
 		const epoch = isFrom ? ++fromReverseRequestId : ++toReverseRequestId;
 		const query = new URLSearchParams({ lat: String(coords.lat), lng: String(coords.lng) });
 		let label = null;
@@ -68,10 +102,9 @@
 		if (epoch !== (isFrom ? fromReverseRequestId : toReverseRequestId)) return;
 		const selected = isFrom ? selectedFrom : selectedTo;
 		if (selected?.lat !== coords.lat || selected?.lng !== coords.lng) return;
-		const fallback = env.PUBLIC_OBA_REGION_NAME === 'ישראל' ? 'מיקום במפה' : null;
-		if (!label && !fallback) return;
-		if (isFrom) fromPlace = label || fallback;
-		else toPlace = label || fallback;
+		const fallback = 'מיקום במפה';
+		if (isFrom) fromPlace = fromQuery = label || fallback;
+		else toPlace = toQuery = label || fallback;
 	}
 
 	function isRawCoordinateLabel(label, coords) {
@@ -84,6 +117,7 @@
 		);
 	}
 
+	let deferredReplanPending = false;
 	// Recent trips stay behind a compact control so the plan form doesn't grow
 	// a tall history list under From/To (see #577).
 	let showRecentTrips = $state(false);
@@ -125,13 +159,26 @@
 
 			if (!isCurrentAutocompleteRequest(isFrom, requestId)) return;
 
-			isFrom ? (fromResults = results) : (toResults = results);
+			if (isFrom) {
+				fromResults = results;
+				fromNoResults = results.length === 0;
+				isLookupPendingFrom = false;
+			} else {
+				toResults = results;
+				toNoResults = results.length === 0;
+				isLookupPendingTo = false;
+			}
 		} catch (error) {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
 				console.error('Error fetching location results:', error);
 			}
 		} finally {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
+				if (isFrom) {
+					isLookupPendingFrom = false;
+				} else {
+					isLookupPendingTo = false;
+				}
 				if (isFrom) {
 					isLoadingFrom = false;
 				} else {
@@ -169,18 +216,41 @@
 	async function handleSearchInput(query, isFrom) {
 		if (isFrom) ++fromReverseRequestId;
 		else ++toReverseRequestId;
-		// Retyping a field starts a new trip, so drop any prior results/empty-state
-		// (and the parent's hasPlanned flag) instead of letting "No itineraries
-		// found" linger under the form while the rider edits.
-		clearTripItineraries();
+		// Erasing every character is the same as the clear button.
+		if (query === '') {
+			clearInput(isFrom);
+			return;
+		}
+
+		// Typing only searches. The current route stays until a suggestion is picked.
+		if (isFrom) {
+			fromLocationError = '';
+			fromRequestId++;
+			isGeocodingFrom = false;
+		} else {
+			toLocationError = '';
+			toRequestId++;
+			isGeocodingTo = false;
+		}
 		const requestId = invalidateAutocompleteRequest(isFrom);
+		if (isFrom) {
+			isLookupPendingFrom = true;
+			fromResultsDismissed = false;
+			fromNoResults = false;
+		} else {
+			isLookupPendingTo = true;
+			toResultsDismissed = false;
+			toNoResults = false;
+		}
 		if (query.trim() === '') {
 			if (isFrom) {
 				fromResults = [];
 				isLoadingFrom = false;
+				isLookupPendingFrom = false;
 			} else {
 				toResults = [];
 				isLoadingTo = false;
+				isLookupPendingTo = false;
 			}
 			return;
 		}
@@ -188,15 +258,49 @@
 		fetchResults(query, requestId);
 	}
 
+	// Re-plan only a trip the rider already asked for. A plan still in flight is
+	// for the replaced location, so it is replaced too. While the other field has
+	// text that was not picked, wait for that pick (as Plan does) and drop the
+	// stale plan instead.
+	function replanAfterLocationChange() {
+		if (!tripPlanAttempted && !loading && !deferredReplanPending) return;
+		if (isFromEdited || isToEdited) {
+			planRequestId++;
+			loading = false;
+			clearTripItineraries();
+			clearTripUrl();
+			deferredReplanPending = true;
+			return;
+		}
+		planTrip();
+	}
+
 	async function selectLocation(suggestion, isFrom) {
 		if (isFrom) ++fromReverseRequestId;
 		else ++toReverseRequestId;
+		const wasLoading = loading;
+		invalidateAutocompleteRequest(isFrom);
+		planRequestId++;
+		loading = false;
+		if (wasLoading) {
+			deferredReplanPending = true;
+		}
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
 			fromResults = [];
+			isGeocodingFrom = true;
+			fromLocationError = '';
 		} else {
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
 			toResults = [];
+			isGeocodingTo = true;
+			toLocationError = '';
 		}
 
 		try {
@@ -223,17 +327,35 @@
 				}
 				selectedFrom = coordinates;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
-				fromPlace = suggestion.name;
+				fromPlace = fromQuery = suggestion.name;
 			} else {
 				if (toMarker) {
 					mapProvider.removePinMarker(toMarker);
 				}
 				selectedTo = coordinates;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
-				toPlace = suggestion.name;
+				toPlace = toQuery = suggestion.name;
 			}
+
+			replanAfterLocationChange();
 		} catch (error) {
 			console.error('Error selecting location:', error);
+			const isStale = isFrom
+				? currentRequestId !== fromRequestId
+				: currentRequestId !== toRequestId;
+			if (!isStale) {
+				if (isFrom) {
+					fromLocationError = $t('trip-planner.location_selection_failed');
+				} else {
+					toLocationError = $t('trip-planner.location_selection_failed');
+				}
+			}
+		} finally {
+			if (isFrom && currentRequestId === fromRequestId) {
+				isGeocodingFrom = false;
+			} else if (!isFrom && currentRequestId === toRequestId) {
+				isGeocodingTo = false;
+			}
 		}
 	}
 
@@ -241,19 +363,35 @@
 		if (isFrom) ++fromReverseRequestId;
 		else ++toReverseRequestId;
 		invalidateAutocompleteRequest(isFrom);
+		// A plan in flight is for the trip being cleared, so drop its result.
+		planRequestId++;
+		loading = false;
+		deferredReplanPending = false;
 		if (isFrom) {
-			fromPlace = '';
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
+			fromRequestId++;
+			isGeocodingFrom = false;
+			fromPlace = fromQuery = '';
 			fromResults = [];
 			isLoadingFrom = false;
+			fromLocationError = '';
 			selectedFrom = null;
 			if (fromMarker) {
 				mapProvider.removePinMarker(fromMarker);
 				fromMarker = null;
 			}
 		} else {
-			toPlace = '';
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
+			toRequestId++;
+			isGeocodingTo = false;
+			toPlace = toQuery = '';
 			toResults = [];
 			isLoadingTo = false;
+			toLocationError = '';
 			selectedTo = null;
 			if (toMarker) {
 				mapProvider.removePinMarker(toMarker);
@@ -267,17 +405,37 @@
 	function dismissSearchResults(isFrom) {
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
+			fromResultsDismissed = fromResults.length > 0;
+			isLookupPendingFrom = false;
 			fromResults = [];
 			isLoadingFrom = false;
 		} else {
+			toResultsDismissed = toResults.length > 0;
+			isLookupPendingTo = false;
 			toResults = [];
 			isLoadingTo = false;
 		}
 	}
 
-	function swapLocations() {
+	// A pending geocode or autocomplete would land in the field it was started for
+	// after the rider has replaced that field's location, so drop it.
+	function cancelPendingLookups() {
+		dismissSearchResults(true);
+		dismissSearchResults(false);
+		fromRequestId++;
+		toRequestId++;
 		++fromReverseRequestId;
 		++toReverseRequestId;
+		isGeocodingFrom = false;
+		isGeocodingTo = false;
+		deferredReplanPending = false;
+	}
+
+	function swapLocations() {
+		const wasDeferredReplanPending = deferredReplanPending;
+		cancelPendingLookups();
+		deferredReplanPending = wasDeferredReplanPending;
+
 		const result = swapTripLocations({
 			fromPlace,
 			toPlace,
@@ -289,8 +447,9 @@
 			t: $t
 		});
 
-		fromPlace = result.fromPlace;
-		toPlace = result.toPlace;
+		// Text typed but not picked is dropped, so each field shows its location.
+		fromPlace = fromQuery = result.fromPlace;
+		toPlace = toQuery = result.toPlace;
 		selectedFrom = result.selectedFrom;
 		selectedTo = result.selectedTo;
 		fromMarker = result.fromMarker;
@@ -301,6 +460,10 @@
 			void resolveCoordinateLabel(selectedFrom, true);
 		if (isRawCoordinateLabel(toPlace, selectedTo)) void resolveCoordinateLabel(selectedTo, false);
 		sharedWaypoints = [...sharedWaypoints].reverse();
+		fromLocationError = '';
+		toLocationError = '';
+
+		replanAfterLocationChange();
 	}
 
 	// Always resolves to an OTP-response-shaped object ({ plan } or { error }),
@@ -386,6 +549,10 @@
 			return;
 		}
 
+		deferredReplanPending = false;
+		// Swap and recent-trip selection can start a plan while another is still in
+		// flight, and responses may arrive out of order.
+		const requestId = ++planRequestId;
 		loading = true;
 		try {
 			mapProvider.clearAllPolylines();
@@ -404,18 +571,25 @@
 			// modal opens either with results or a visible error — a shared-link
 			// recipient never lands on a blank, dead-end map.
 			const data = await fetchTripPlan(selectedFrom, selectedTo);
+			if (requestId !== planRequestId) return;
 			handleTripPlan({ data });
 
 			if (!data.error) {
 				syncTripUrl();
 
 				try {
-					recentTrips.addTrip({
-						fromPlace,
-						toPlace,
-						selectedFrom,
-						selectedTo
-					});
+					if (
+						!$pinnedTrips.some((pt) =>
+							isMatch(pt, { fromCoords: selectedFrom, toCoords: selectedTo })
+						)
+					) {
+						recentTrips.addTrip({
+							fromPlace,
+							toPlace,
+							selectedFrom,
+							selectedTo
+						});
+					}
 				} catch (e) {
 					console.warn('Failed to save trip to recent history:', e);
 				}
@@ -423,8 +597,16 @@
 		} catch (error) {
 			console.error('Unexpected error while planning trip:', error);
 		} finally {
-			loading = false;
+			if (requestId === planRequestId) {
+				loading = false;
+			}
 		}
+	}
+
+	function handleSubmit(event) {
+		event.preventDefault();
+		if (!canPlan) return;
+		planTrip();
 	}
 
 	let tabSwitchedHandler;
@@ -445,27 +627,34 @@
 		if (type === 'from') ++fromReverseRequestId;
 		if (type === 'to') ++toReverseRequestId;
 
-		clearTripItineraries();
+		// A lookup in flight is for the location being replaced, so drop it.
+		dismissSearchResults(type === 'from');
 
 		if (type === 'from') {
+			fromRequestId++;
+			isGeocodingFrom = false;
 			if (fromMarker) {
 				mapProvider.removePinMarker(fromMarker);
 			}
 			selectedFrom = coords;
-			fromPlace = label;
-			fromResults = [];
+			fromPlace = fromQuery = label;
 			fromMarker = mapProvider.addPinMarker(coords, $t('trip-planner.from'));
+			fromLocationError = '';
 			void resolveCoordinateLabel(coords, true);
 		} else if (type === 'to') {
+			toRequestId++;
+			isGeocodingTo = false;
 			if (toMarker) {
 				mapProvider.removePinMarker(toMarker);
 			}
 			selectedTo = coords;
-			toPlace = label;
-			toResults = [];
+			toPlace = toQuery = label;
 			toMarker = mapProvider.addPinMarker(coords, $t('trip-planner.to'));
+			toLocationError = '';
 			void resolveCoordinateLabel(coords, false);
 		}
+
+		replanAfterLocationChange();
 	}
 
 	// Restore a shared trip from the URL: hydrate the form, drop the pins, and run
@@ -495,16 +684,15 @@
 			tripOptions.setSession('departureType', departureType);
 			tripOptions.setSession('departureDate', departureDate);
 			tripOptions.setSession('departureTime', departureTime);
-			fromPlace = fp;
-			toPlace = tp;
+			cancelPendingLookups();
+			fromPlace = fromQuery = fp;
+			toPlace = toQuery = tp;
 			selectedFrom = from;
 			selectedTo = to;
-			++fromReverseRequestId;
-			++toReverseRequestId;
 			if (isRawCoordinateLabel(fp, from)) void resolveCoordinateLabel(from, true);
 			if (isRawCoordinateLabel(tp, to)) void resolveCoordinateLabel(to, false);
-			fromResults = [];
-			toResults = [];
+			fromLocationError = '';
+			toLocationError = '';
 			await planTrip();
 		} catch (error) {
 			console.error('Failed to restore shared trip:', error);
@@ -573,97 +761,105 @@
 		}
 	});
 
-	async function handleRecentTripSelect(trip) {
-		++fromReverseRequestId;
-		++toReverseRequestId;
+	function handleRecentTripSelect(trip) {
 		showRecentTrips = false;
-		fromPlace = trip.fromPlace;
-		toPlace = trip.toPlace;
+		cancelPendingLookups();
+		fromPlace = fromQuery = trip.fromPlace;
+		toPlace = toQuery = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
 		if (isRawCoordinateLabel(trip.fromPlace, trip.fromCoords))
 			void resolveCoordinateLabel(trip.fromCoords, true);
 		if (isRawCoordinateLabel(trip.toPlace, trip.toCoords))
 			void resolveCoordinateLabel(trip.toCoords, false);
+		fromLocationError = '';
+		toLocationError = '';
 
 		// Auto-run the search
-		await planTrip();
+		planTrip();
 	}
 </script>
 
-<div>
-	<!-- From/To fields: Mobile flexbox (labels above fields) | sm+: stacked vertical -->
-	<div class="flex flex-row items-center justify-between gap-x-2">
-		<div class="flex w-full flex-col gap-y-4">
-			<!-- From: mobile-only label -->
-			<label
-				for="from-location-input"
-				class="pt-2 text-xs font-medium text-gray-700 sm:hidden dark:text-white"
-			>
-				{$t('trip-planner.from')}:
-			</label>
-			<!-- From: field wrapper -->
-			<div>
-				<label
-					for="from-location-input"
-					class="hidden text-sm font-medium text-gray-700 sm:block dark:text-white"
-				>
-					{$t('trip-planner.from')}:
+<form onsubmit={handleSubmit}>
+	<div class="flex flex-row items-center justify-between gap-x-2 py-1">
+		<div class="flex w-full gap-x-3">
+			<div class="flex flex-col items-center py-3">
+				<label for="from-location-input" class="flex">
+					<Circle aria-hidden="true" class="size-4 shrink-0 text-gray-500 dark:text-gray-400" />
+					<span class="sr-only">{$t('trip-planner.from')}</span>
 				</label>
-				<div class="sm:mt-1">
+				<div
+					aria-hidden="true"
+					class="my-1 w-0 flex-1 border-l-2 border-dotted border-gray-400 dark:border-gray-500"
+				></div>
+				<label for="to-location-input" class="flex">
+					<MapPin aria-hidden="true" class="size-4 shrink-0 text-red-600 dark:text-red-400" />
+					<span class="sr-only">{$t('trip-planner.to')}</span>
+				</label>
+			</div>
+			<div class="flex w-full flex-col gap-y-2">
+				<div>
 					<TripPlanSearchField
 						inputId="from-location-input"
-						place={fromPlace}
-						results={fromResults}
 						isLoading={isLoadingFrom}
+						results={fromResults}
+						bind:value={fromQuery}
 						onInput={(query) => handleSearchInput(query, true)}
 						onClear={() => clearInput(true)}
 						onSelect={(location) => selectLocation(location, true)}
 						onDismiss={() => dismissSearchResults(true)}
 					/>
+					{#if fromLocationError}
+						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
+							{fromLocationError}
+						</p>
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromResults.length === 0 && !isGeocodingFrom && fromResultsDismissed}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromNoResults && !isGeocodingFrom}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
+						</p>
+					{/if}
 				</div>
-			</div>
-
-			<!-- To: mobile-only label -->
-			<label
-				for="to-location-input"
-				class="pt-2 text-xs font-medium text-gray-700 sm:hidden dark:text-white"
-			>
-				{$t('trip-planner.to')}:
-			</label>
-			<!-- To: field wrapper -->
-			<div>
-				<label
-					for="to-location-input"
-					class="hidden text-sm font-medium text-gray-700 sm:block dark:text-white"
-				>
-					{$t('trip-planner.to')}:
-				</label>
-				<div class="sm:mt-1">
+				<div>
 					<TripPlanSearchField
 						inputId="to-location-input"
-						place={toPlace}
-						results={toResults}
 						isLoading={isLoadingTo}
-						onInput={(query) => handleSearchInput(query, false)}
+						results={toResults}
+						bind:value={toQuery}
 						onClear={() => clearInput(false)}
-						onSelect={(location) => selectLocation(location, false)}
 						onDismiss={() => dismissSearchResults(false)}
+						onInput={(query) => handleSearchInput(query, false)}
+						onSelect={(location) => selectLocation(location, false)}
 					/>
+					{#if toLocationError}
+						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
+							{toLocationError}
+						</p>
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toResults.length === 0 && !isGeocodingTo && toResultsDismissed}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toNoResults && !isGeocodingTo}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
+						</p>
+					{/if}
 				</div>
 			</div>
 		</div>
-		<!-- Swap Button: centered between From and To -->
 		<div class="flex justify-center">
-			<button
-				type="button"
-				onclick={swapLocations}
-				disabled={!fromPlace && !toPlace}
+			<Button
 				aria-label={$t('trip-planner.swap_locations')}
-				class="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-all hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 dark:disabled:border-gray-700 dark:disabled:bg-gray-800 dark:disabled:text-gray-600"
+				disabled={!fromPlace && !toPlace}
+				onclick={swapLocations}
+				size="icon-sm"
+				variant="outline"
 			>
-				<ArrowLeftRight class="h-4 w-4 rotate-90" />
-			</button>
+				<ArrowLeftRight class="size-4 rotate-90" />
+			</Button>
 		</div>
 	</div>
 
@@ -703,7 +899,7 @@
 
 	<!-- Options Pills (only show non-default options) -->
 	{#if $tripOptions.departureType !== 'now' || $tripOptions.wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
-		<div class="mt-4 flex flex-wrap gap-1.5">
+		<div class="mt-3 flex flex-wrap gap-1.5">
 			{#if $tripOptions.departureType !== 'now'}
 				<OptionsPill icon="🕐" label={formatDepartureDisplay($tripOptions, $t, regionTz)} />
 			{/if}
@@ -716,66 +912,48 @@
 			{#if $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
 				<OptionsPill
 					icon="🚶"
-					label={formatWalkDistance($tripOptions.maxWalkDistance, $effectiveDistanceUnit)}
+					label={formatWalkDistance(
+						$tripOptions.maxWalkDistance,
+						$effectiveDistanceUnit,
+						$t,
+						$locale
+					)}
 				/>
 			{/if}
 		</div>
 	{/if}
 
-	<!-- Button Row -->
-	<div class="mt-4 flex items-stretch gap-2">
-		<button
-			type="button"
-			onclick={() => showTripOptionsModal.set(true)}
-			class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-		>
+	<div class="mt-3 flex items-stretch gap-2">
+		<Button variant="outline" onclick={() => showTripOptionsModal.set(true)}>
 			{$t('trip-planner.options')}
-		</button>
-		{#if $recentTrips.length > 0}
-			<button
-				type="button"
-				onclick={() => (showRecentTrips = !showRecentTrips)}
-				aria-expanded={showRecentTrips}
+		</Button>
+		{#if $recentTrips.length > 0 || $pinnedTrips.length > 0}
+			<Button
 				aria-controls="trip-plan-recent-trips"
-				class="inline-flex items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-				class:border-brand-accent={showRecentTrips}
-				class:text-brand-accent={showRecentTrips}
-				class:dark:border-brand={showRecentTrips}
-				class:dark:text-brand={showRecentTrips}
+				aria-expanded={showRecentTrips}
+				class="aria-expanded:border-brand-accent aria-expanded:text-brand-accent dark:aria-expanded:border-brand dark:aria-expanded:text-brand"
+				variant="outline"
+				onclick={() => (showRecentTrips = !showRecentTrips)}
 			>
-				<History class="h-3.5 w-3.5" />
+				<History class="size-4" />
 				<span class="hidden md:inline">{$t('trip-planner.recents')}</span>
 				<span class="sr-only md:hidden">{$t('trip-planner.recent_searches')}</span>
-			</button>
+			</Button>
 		{/if}
 		<div class="flex-1"></div>
-		<button
-			onclick={planTrip}
-			class="flex items-center justify-center rounded-md bg-brand-accent px-4 py-2 text-white shadow-md transition-colors hover:bg-brand-accent-dark disabled:cursor-not-allowed disabled:bg-gray-300 dark:bg-green-800 dark:hover:bg-green-900 disabled:dark:bg-gray-700/50 disabled:dark:text-gray-400"
-			disabled={!selectedFrom || !selectedTo}
-		>
+		<Button disabled={!canPlan} type="submit">
 			{#if loading}
-				<svg
-					class="mr-2 h-5 w-5 animate-spin text-white disabled:dark:text-gray-400"
-					xmlns="http://www.w3.org/2000/svg"
-					fill="none"
-					viewBox="0 0 24 24"
-					aria-hidden="true"
-				>
-					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"
-					></circle>
-					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-				</svg>
-				{$t('trip-planner.planning')}...
+				<LoaderCircle class="size-4 animate-spin" />
+				{$t('trip-planner.planning')}…
 			{:else}
 				{$t('trip-planner.plan_your_trip')}
 			{/if}
-		</button>
+		</Button>
 	</div>
+</form>
 
-	{#if showRecentTrips && $recentTrips.length > 0}
-		<div id="trip-plan-recent-trips">
-			<RecentTripsList onSelect={handleRecentTripSelect} />
-		</div>
-	{/if}
-</div>
+{#if showRecentTrips && ($recentTrips.length > 0 || $pinnedTrips.length > 0)}
+	<div id="trip-plan-recent-trips">
+		<RecentTripsList onSelect={handleRecentTripSelect} />
+	</div>
+{/if}

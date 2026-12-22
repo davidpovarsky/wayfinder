@@ -13,7 +13,8 @@
 	import TripPlan from '$components/trip-planner/TripPlan.svelte';
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
-	import { attachRoutesToStops, removeAgencyPrefix, stopSubtitle } from '$lib/utils';
+	import { attachRoutesToStops, stopSubtitle } from '$lib/utils';
+	import { getRouteTitle } from '$lib/routeUtils';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { parseTripParams, hasTripParams, clearTripUrl } from '$lib/urlState';
@@ -71,6 +72,7 @@
 		mapProvider: MapProvider;
 		isStopInteractive?: (stop: Stop) => boolean;
 		onCollapse?: (() => void) | null;
+		tripPlanAttempted?: boolean;
 	}
 
 	let {
@@ -81,6 +83,7 @@
 		// result, a map tap must not replace an already-open stop.
 		handleMapStopMarkerSelect = null,
 		handleTripPlan,
+		tripPlanAttempted = false,
 		clearTripItineraries,
 		cssClasses = '',
 		mapProvider,
@@ -103,6 +106,9 @@
 	// click took over (after one of its awaits) and bail instead of fighting the
 	// newer route for the camera, stop markers, and vehicle polling.
 	let routeLoadToken = 0;
+	// Aborts the route load in flight so a superseded request stops at the
+	// network rather than running on to touch the map after the user moved on.
+	let routeAbortController: AbortController | null = null;
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -112,6 +118,7 @@
 	let isContextMenuTrigger = false;
 
 	function handleLocationClick(location: GeocodingResult) {
+		cancelRouteLoad();
 		clearResults();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
@@ -120,6 +127,7 @@
 	}
 
 	function handleStopClick(stop: Stop) {
+		cancelRouteLoad();
 		clearResults();
 
 		const markerOptions = {
@@ -180,7 +188,12 @@
 	}
 
 	async function handleRouteClick(route: Route) {
-		const loadToken = ++routeLoadToken;
+		// Supersede whatever load was already running: the token bump stops its
+		// awaits from touching the map, and the abort stops the request itself.
+		cancelRouteLoad();
+		const loadToken = routeLoadToken;
+		const abortController = new AbortController();
+		routeAbortController = abortController;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -191,7 +204,9 @@
 		clearVehicleMarkersMap();
 		clearResults();
 		try {
-			const response = await fetch(`/api/oba/stops-for-route/${route.id}`);
+			const response = await fetch(`/api/oba/stops-for-route/${route.id}`, {
+				signal: abortController.signal
+			});
 			if (loadToken !== routeLoadToken) return;
 
 			if (!response.ok) {
@@ -280,9 +295,16 @@
 
 			handleRouteSelected(routeData);
 		} catch (error) {
+			// An aborted load was replaced on purpose, so the action that replaced
+			// it owns the map and there is nothing to report or retry.
+			if (abortController.signal.aborted) return;
 			console.error('Error fetching route data:', error);
 			if (loadToken === routeLoadToken) {
 				notificationId = notifyRouteLoadFailed(() => handleRouteClick(route));
+			}
+		} finally {
+			if (routeAbortController === abortController) {
+				routeAbortController = null;
 			}
 		}
 	}
@@ -300,6 +322,18 @@
 		query = results.query;
 	}
 
+	/**
+	 * Cancels the route load in flight, if any. The token bump makes every await
+	 * in that load bail, and the abort stops the response from arriving at all.
+	 * Anything that takes the map over from a route calls this: a stop or
+	 * location pick, entering or leaving a tab, Clear results, and unmount.
+	 */
+	function cancelRouteLoad() {
+		routeLoadToken += 1;
+		routeAbortController?.abort();
+		routeAbortController = null;
+	}
+
 	function clearResults() {
 		if (polylines) {
 			mapProvider.clearAllPolylines();
@@ -315,6 +349,16 @@
 		currentIntervalId = null;
 	}
 
+	/**
+	 * Clear results takes the map back from a route being loaded, so the load is
+	 * cancelled first. This stays out of clearResults: handleRouteClick calls
+	 * that right after starting its own load.
+	 */
+	function handleClearResults() {
+		cancelRouteLoad();
+		clearResults();
+	}
+
 	function handlePlanTripTabClick() {
 		const event = new CustomEvent('planTripTabClicked');
 		window.dispatchEvent(event);
@@ -323,6 +367,10 @@
 	function handleTabChange(value: string) {
 		switch (value) {
 			case 'plan':
+				// Entering Plan takes the map over just as leaving it does: a route
+				// load still in flight must not draw, poll or open the route modal
+				// behind the trip plan.
+				cancelRouteLoad();
 				handlePlanTripTabClick();
 				break;
 			case 'stops':
@@ -336,6 +384,9 @@
 
 	function handleTabSwitch() {
 		if (isContextMenuTrigger) return;
+
+		// Leaving the stops tab takes the map away from any route being loaded.
+		cancelRouteLoad();
 
 		if (activeTab === 'plan') {
 			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
@@ -363,6 +414,9 @@
 	async function handleContextMenuTripPlan(
 		e: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>
 	) {
+		// The context menu opens Plan without going through the tab handler, so
+		// the route load in flight is cancelled here too.
+		cancelRouteLoad();
 		isContextMenuTrigger = true;
 		activeTab = 'plan';
 		try {
@@ -474,6 +528,7 @@
 	});
 
 	onDestroy(() => {
+		cancelRouteLoad();
 		notifications.dismiss(notificationId);
 		if (unsubscribeMapLoaded) {
 			unsubscribeMapLoaded();
@@ -529,11 +584,11 @@
 			{/if}
 
 			{#if query}
-				<p class="text-sm text-gray-700 dark:text-gray-400">
+				<p class="py-2 text-sm text-gray-700 dark:text-gray-400">
 					{$t('search.results_for')} "{query}".
-					<button type="button" onclick={clearResults} class="text-blue-600 hover:underline">
+					<Button class="h-auto p-0" onclick={handleClearResults} variant="link">
 						{$t('search.clear_results')}
-					</button>
+					</Button>
 				</p>
 			{/if}
 
@@ -551,7 +606,7 @@
 						<SearchResultItem
 							onclick={() => handleRouteClick(route)}
 							icon={prioritizedRouteTypeForDisplay(route.type)}
-							title={`${$t('route')} ${route.shortName || removeAgencyPrefix(route.nullSafeShortName || route.id)}`}
+							title={getRouteTitle(route, $t('route'))}
 							subtitle={route.description}
 						/>
 					{/each}
@@ -587,7 +642,7 @@
 				<!-- Mount TripPlan only while its tab is open: it registers window
 				     listeners on mount, and shared-trip restore waits for that. -->
 				{#if embedTripPlan && activeTab === 'plan'}
-					<TripPlan {mapProvider} {handleTripPlan} {clearTripItineraries} />
+					<TripPlan {mapProvider} {handleTripPlan} {tripPlanAttempted} {clearTripItineraries} />
 				{/if}
 			</Tabs.Content>
 		{/if}

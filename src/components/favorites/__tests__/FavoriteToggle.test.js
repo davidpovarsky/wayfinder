@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -103,6 +104,17 @@ describe('FavoriteToggle', () => {
 		expect(mockNotifyRemoved).not.toHaveBeenCalled();
 	});
 
+	it("passes the stop's routeIds to favorites.toggle", async () => {
+		mockToggle.mockReturnValue('added');
+		render(FavoriteToggle, { props: { ...stopProps, routeIds: ['1_100479'] } });
+
+		await user.click(screen.getByRole('button', { name: 'Add to favorites' }));
+
+		expect(mockToggle).toHaveBeenCalledWith(
+			expect.objectContaining({ type: 'stop', id: '1_75403', routeIds: ['1_100479'] })
+		);
+	});
+
 	it('notifies when a favorite is removed', async () => {
 		mockFavorites.current = [{ type: 'stop', id: '1_75403' }];
 		mockToggle.mockReturnValue('removed');
@@ -123,6 +135,7 @@ describe('FavoriteToggle', () => {
 				type: 'route',
 				id: '1_100479',
 				shortName: '10',
+				longName: 'Capitol Hill - Downtown',
 				description: 'Capitol Hill',
 				routeType: 3
 			}
@@ -134,7 +147,8 @@ describe('FavoriteToggle', () => {
 			expect.objectContaining({
 				type: 'route',
 				id: '1_100479',
-				shortName: '10'
+				shortName: '10',
+				longName: 'Capitol Hill - Downtown'
 			})
 		);
 		expect(mockNotifySaved).toHaveBeenCalledTimes(1);

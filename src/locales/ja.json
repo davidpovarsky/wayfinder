@@ -63,6 +63,9 @@
 		"recents": "履歴",
 		"clear_all": "すべてクリア",
 		"request_failed": "経路検索サービスに接続できませんでした。もう一度お試しください。",
+		"select_location_from_results": "旅行を計画する前に、検索結果から場所を選択してください。",
+		"location_selection_failed": "その場所を確認できませんでした。別の検索結果を選択してください。",
+		"no_matches": "一致する結果がありません。別の検索をお試しください。",
 		"invalid_shared_link": "共有された旅程のリンクが無効なようです。もう一度旅程を計画してください。"
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "この路線を読み込めませんでした。",
 		"route_shape_failed": "この路線を地図上に表示できませんでした。",
 		"route_shape_partial": "この路線の一部を地図上に表示できませんでした。表示されていない区間がある可能性があります。",
+		"search_failed": "検索を完了できませんでした。",
 		"favorite_saved": "お気に入りに保存しました。",
 		"favorite_removed": "お気に入りから削除しました。",
 		"tap_to_retry": "タップして再試行してください。",
@@ -285,7 +289,9 @@
 		"available_languages": "利用可能な言語"
 	},
 	"map": {
-		"find_my_location": "現在地を表示"
+		"find_my_location": "現在地を表示",
+		"zoom_in": "拡大",
+		"zoom_out": "縮小"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

@@ -1,7 +1,8 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	import { t } from 'svelte-i18n';
-	import { fourDigitTimeFormat, msToTimeString } from '$lib/dateTimeFormat';
 	import { env } from '$env/dynamic/public';
+	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Clock, Rss } from '@lucide/svelte';
 	let {
@@ -17,11 +18,7 @@
 	} = $props();
 
 	const MS_IN_MINS = 60000;
-	// Arrival timestamps are instants; the displayed clock belongs to the
-	// transit region, not the device/browser. Relative ETA remains epoch-based.
-	function formatArrivalTime(ms) {
-		return msToTimeString(ms, env.PUBLIC_OBA_TIMEZONE || undefined, fourDigitTimeFormat);
-	}
+	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
 	let routeShortName = $derived(arrivalDeparture.routeShortName);
 	let tripHeadsign = $derived(arrivalDeparture.tripHeadsign);
@@ -33,7 +30,7 @@
 	let frequency = $derived(arrivalDeparture.frequency);
 	let stopSequence = $derived(arrivalDeparture.stopSequence ?? 1); // Default to 1 if not provided
 
-	function computeColor(scheduledMins, predictedMins, isPredicted) {
+	function computeColor(roundedDelay, isPredicted) {
 		// Each colored branch returns the 600 shade for light mode (passes WCAG AA
 		// on white) paired with the 400 shade in dark mode (passes on gray-800).
 		// The colored 500 shades fail 4.5:1 in both modes for normal-size status
@@ -45,10 +42,9 @@
 			return 'text-gray-500 dark:text-gray-400';
 		}
 
-		const delay = predictedMins - scheduledMins;
-		if (delay > 0) {
+		if (roundedDelay > 0) {
 			return 'text-violet-600 dark:text-violet-400';
-		} else if (delay < -1) {
+		} else if (roundedDelay < -1) {
 			return 'text-red-600 dark:text-red-400';
 		} else {
 			return 'text-green-600 dark:text-green-400';
@@ -80,6 +76,9 @@
 
 		const scheduledMins = scheduled ? Math.floor(scheduled / MS_IN_MINS) : 0;
 		const predictedMins = predicted ? Math.floor(predicted / MS_IN_MINS) : 0;
+		const delayMs = predicted - scheduled;
+		const delay = scheduled > 0 && predicted > 0 ? delayMs / MS_IN_MINS : 0;
+		const roundedDelay = delay < 0 ? -Math.round(Math.abs(delay)) : Math.round(Math.abs(delay));
 
 		// eta is "estimated time of arrival" in minutes:
 		// - Positive number: Bus arrives/departs in X minutes from now (e.g., eta = 5 means "5 minutes from now")
@@ -100,12 +99,11 @@
 
 		const isCanceled = tripStatus && tripStatus.status === 'CANCELED';
 		const isScheduledPast = !isPredicted && eta < 0 && !frequency && scheduled > 0;
-		const color = computeColor(scheduledMins, predictedMins, isPredicted);
+		const color = computeColor(roundedDelay, isPredicted);
 		const statusText = computeStatusLabel(
 			now,
 			isPredicted,
-			scheduledMins,
-			predictedMins,
+			roundedDelay,
 			isArrival,
 			eta,
 			scheduled
@@ -127,15 +125,7 @@
 		};
 	}
 
-	function computeStatusLabel(
-		now,
-		isPredicted,
-		scheduledMins,
-		predictedMins,
-		isArrival,
-		eta,
-		scheduledTime
-	) {
+	function computeStatusLabel(now, isPredicted, delay, isArrival, eta, scheduledTime) {
 		// CANCELED trips
 		if (tripStatus && tripStatus.status === 'CANCELED') {
 			if (!includeArrivalDepartureInStatusLabel) {
@@ -147,15 +137,9 @@
 		// Frequency (exact_times=0) trips
 		if (frequency) {
 			const headwayAsMinutes = Math.floor(frequency.headway / 60);
-			const formatter = new Intl.DateTimeFormat([], {
-				hour: '2-digit',
-				minute: '2-digit'
-			});
-			const formatFrequencyTime = (ms) =>
-				msToTimeString(ms, env.PUBLIC_OBA_TIMEZONE || undefined, formatter);
 
 			if (now < frequency.startTime) {
-				const label = formatFrequencyTime(frequency.startTime);
+				const label = msToLocalArrivalDepartureTimeString(frequency.startTime, regionTz);
 				return $t('status.frequency_from', {
 					values: {
 						headway: headwayAsMinutes,
@@ -163,7 +147,7 @@
 					}
 				});
 			} else {
-				const label = formatFrequencyTime(frequency.endTime);
+				const label = msToLocalArrivalDepartureTimeString(frequency.endTime, regionTz);
 				return $t('status.frequency_until', {
 					values: {
 						headway: headwayAsMinutes,
@@ -174,44 +158,42 @@
 		}
 
 		if (isPredicted) {
-			const delay = predictedMins - scheduledMins;
-
 			if (eta >= 0) {
 				// Bus hasn't yet arrived/departed
 				return computeArrivalLabelFromDelay(delay);
 			} else {
 				// Arrival/departure time has passed
 				if (!includeArrivalDepartureInStatusLabel) {
-					if (delay > 0) {
+					if (delay === 0) {
+						return $t('status.on_time');
+					} else if (delay > 0) {
 						return $t('status.late_without_arrive_depart', {
-							values: { delay: Math.floor(Math.abs(delay)) }
+							values: { delay: Math.abs(delay) }
 						});
 					} else if (delay < 0) {
 						return $t('status.early_without_arrive_depart', {
-							values: { delay: Math.floor(Math.abs(delay)) }
+							values: { delay: Math.abs(delay) }
 						});
-					} else {
-						return $t('status.on_time');
 					}
 				}
 
 				if (isArrival) {
 					// Is an arrival time
-					if (delay > 0) {
-						return $t('status.arrived_delayed', { values: { delay: Math.floor(Math.abs(delay)) } });
-					} else if (delay < 0) {
-						return $t('status.arrived_early', { values: { delay: Math.floor(Math.abs(delay)) } });
-					} else {
+					if (delay === 0) {
 						return $t('status.arrived_ontime');
+					} else if (delay > 0) {
+						return $t('status.arrived_delayed', { values: { delay: Math.abs(delay) } });
+					} else if (delay < 0) {
+						return $t('status.arrived_early', { values: { delay: Math.abs(delay) } });
 					}
 				} else {
 					// Is a departure time
-					if (delay > 0) {
-						return $t('status.depart_delayed', { values: { delay: Math.floor(Math.abs(delay)) } });
-					} else if (delay < 0) {
-						return $t('status.depart_early', { values: { delay: Math.floor(Math.abs(delay)) } });
-					} else {
+					if (delay === 0) {
 						return $t('status.departed_ontime');
+					} else if (delay > 0) {
+						return $t('status.depart_delayed', { values: { delay: Math.abs(delay) } });
+					} else if (delay < 0) {
+						return $t('status.depart_early', { values: { delay: Math.abs(delay) } });
 					}
 				}
 			}
@@ -221,7 +203,7 @@
 				if (!includeArrivalDepartureInStatusLabel || !scheduledTime || scheduledTime === 0) {
 					return $t('status.scheduled');
 				}
-				const formattedTime = formatArrivalTime(scheduledTime);
+				const formattedTime = msToLocalArrivalDepartureTimeString(scheduledTime, regionTz);
 				return isArrival
 					? $t('status.arrived_at_time', { values: { time: formattedTime } })
 					: $t('status.departed_at_time', { values: { time: formattedTime } });
@@ -235,16 +217,16 @@
 	}
 
 	function computeArrivalLabelFromDelay(delay) {
-		if (delay > 0) {
+		if (delay === 0) {
+			return $t('status.on_time');
+		} else if (delay > 0) {
 			return $t('status.late_without_arrive_depart', {
-				values: { delay: Math.floor(Math.abs(delay)) }
+				values: { delay: Math.abs(delay) }
 			});
 		} else if (delay < 0) {
 			return $t('status.early_without_arrive_depart', {
-				values: { delay: Math.floor(Math.abs(delay)) }
+				values: { delay: Math.abs(delay) }
 			});
-		} else {
-			return $t('status.on_time');
 		}
 	}
 
@@ -286,7 +268,7 @@
 		<p class="truncate text-sm">
 			{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
 				<span class="text-gray-500 dark:text-gray-400"
-					>{formatArrivalTime(arrivalInfo.displayTime)} ·</span
+					>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)} ·</span
 				>
 			{/if}
 			<span class={arrivalInfo.color}>{arrivalInfo.statusText}</span>

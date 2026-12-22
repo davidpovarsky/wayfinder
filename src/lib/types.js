@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 /**
  * Shared JSDoc type definitions used across components.
  *
@@ -80,12 +81,20 @@
  */
 
 /**
+ * A stop a transit leg passes between boarding and alighting.
+ *
+ * @typedef {ItineraryPlace & { arrival?: number | null, departure?: number | null }} ItineraryIntermediateStop
+ * `arrival` and `departure` are epoch milliseconds.
+ */
+
+/**
  * One turn-by-turn instruction in a walking leg. OpenTripPlanner leaves the
  * directions and street name null for steps that have none, such as an
  * elevator or an unnamed path.
  *
  * @typedef {Object} ItineraryStep
  * @property {string | null} [absoluteDirection]
+ * @property {boolean | null} [bogusName] - True when OpenTripPlanner made up `streetName` for a way that has no name, e.g. "path"
  * @property {number} distance - Meters
  * @property {string | null} [relativeDirection]
  * @property {string | null} [streetName]
@@ -101,6 +110,7 @@
  * @property {number} [endTime] - Epoch milliseconds
  * @property {ItineraryPlace} [from]
  * @property {string | null} [headsign]
+ * @property {ItineraryIntermediateStop[] | null} [intermediateStops] - Stops passed on a transit leg; null or absent on other legs
  * @property {boolean} [interlineWithPreviousLeg]
  * @property {{ points?: string | null } | null} [legGeometry] - Encoded polyline of the leg's path
  * @property {string} mode - OTP mode, e.g. "WALK" or "BUS"
@@ -183,6 +193,7 @@
  * @property {number} lat
  * @property {number} lon
  * @property {string} name
+ * @property {string[] | null} routeIds - Routes serving the stop; null for stops saved before they were kept
  * @property {number} savedAt - Epoch milliseconds
  * @property {number} schemaVersion
  * @property {'stop'} type

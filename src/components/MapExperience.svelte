@@ -1,5 +1,6 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
-	import { pushState, replaceState, afterNavigate } from '$app/navigation';
+	import { pushState, replaceState, afterNavigate, preloadData } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { get } from 'svelte/store';
 	import SearchPane from '$components/search/SearchPane.svelte';
@@ -40,6 +41,7 @@
 	import { removeAgencyPrefix } from '$lib/utils';
 	import { clearVehicleMarkersMap } from '$lib/vehicleUtils';
 	import { activeRoutesFromArrivals, assignRouteColors } from '$lib/activeRoutes.js';
+	import { msToPlainTime } from '$lib/dateTimeFormat';
 
 	// One-time snapshot at mount: on a cold /map/stops/{id} load, `data.stopData` is
 	// present, so boot the map centered on the stop (the selection effect then applies
@@ -58,6 +60,8 @@
 	// map loads stops, so region-center markers are never painted and then stuck.
 	const startInTripPlanMode =
 		browser && !!env.PUBLIC_OTP_SERVER_URL && hasTripParams(initialPage.url.searchParams);
+
+	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
 	let currentModal = $state(null);
 	let selectedTrip = $state(null);
@@ -86,8 +90,6 @@
 	// on a prior run — used to decide animate (cold load snaps; in-app taps animate).
 	let appliedStopId = null;
 	let mapWasReady = false;
-
-	let currentUserLocation = $state($userLocation);
 
 	const Modal = {
 		ROUTE: 'route',
@@ -179,7 +181,7 @@
 	 * Open a favorited stop from the map floating control.
 	 * @param {Object} favorite
 	 */
-	function handleFavoriteStopClick(favorite) {
+	async function handleFavoriteStopClick(favorite) {
 		if (!mapProvider) return;
 		// Seed the marker so the selection effect has something to highlight, then
 		// hand off. Framing is the effect's job — flying here too would fight it.
@@ -190,6 +192,24 @@
 			isInteractive: () => !selectedStopId || favorite.id === selectedStopId
 		});
 		handleStopMarkerSelect(favorite);
+
+		// A saved favorite only carries what was kept at star time: older ones have no
+		// routeIds, none have onDemandServiceIds, and the routes may have changed since.
+		// That leaves the sheet without its route list, route alerts, auto-extend or
+		// on-demand card. Always load the full stop the way a /map/stops/{id} link
+		// does, and swap it in if that stop is still the one open.
+		const path = mapStopPath(favorite.id);
+		try {
+			const result = await preloadData(path);
+			const stopData = result.type === 'loaded' ? result.data?.stopData : null;
+			if (stopData?.id === favorite.id && get(page).state?.stopData?.id === favorite.id) {
+				// FIXME: navigation path not built with resolve()
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				replaceState(path, { stopData });
+			}
+		} catch (err) {
+			console.warn(`Could not load stop ${favorite.id} for a saved favorite:`, err);
+		}
 	}
 
 	/**
@@ -207,6 +227,7 @@
 					route: {
 						id: favorite.id,
 						shortName: favorite.shortName,
+						longName: favorite.longName,
 						nullSafeShortName: favorite.shortName ?? removeAgencyPrefix(favorite.id),
 						description: favorite.description,
 						type: favorite.routeType
@@ -256,12 +277,7 @@
 			loadSurveys(data, getUserId());
 			analytics.reportStopViewed(
 				id,
-				analyticsDistanceToStop(
-					currentUserLocation.lat,
-					currentUserLocation.lng,
-					data.lat,
-					data.lon
-				)
+				analyticsDistanceToStop($userLocation.lat, $userLocation.lng, data.lat, data.lon)
 			);
 		} else {
 			// Closed (back button or close): tear down the stop overlay.
@@ -280,12 +296,7 @@
 			// null/false while currentModal stays ROUTE, leaving RouteModal rendering with
 			// a null route. A normal stop close leaves currentModal null.
 			if (currentModal !== Modal.ROUTE) {
-				provider.clearVehicleMarkers();
-				// clearVehicleMarkers only detaches the markers from the map. The module
-				// -level vehicleMarkersMap still holds them, so the next selection would
-				// find stale entries via .has() and update detached markers that never
-				// render. RouteMap's onDestroy already pairs these two calls.
-				clearVehicleMarkersMap();
+				clearVehicleOverlays(provider);
 				// closePane() short-circuits for the stop case (pushState + return), and the
 				// accordion never fires its collapse callback because StopPane is destroyed
 				// rather than collapsed. So if the rider had a row expanded, these three are
@@ -297,11 +308,25 @@
 			}
 			selectedTrip = null;
 			stopArrivals = null;
+			// Restore the map-context survey now that no stop is open; closing uses
+			// shallow pushState so onMount does not re-run.
+			loadSurveys(null, getUserId());
 		}
 
 		appliedStopId = id;
 		mapWasReady = true;
 	});
+
+	/**
+	 * Detach vehicle markers from the map and reset the module-level tracking map
+	 * so subsequent selections add fresh markers instead of updating detached ones
+	 * (RouteMap's onDestroy already pairs these two calls).
+	 * @param {Object} provider
+	 */
+	function clearVehicleOverlays(provider) {
+		provider.clearVehicleMarkers();
+		clearVehicleMarkersMap();
+	}
 
 	// Tear down the map overlays a route or trip left behind only when one was
 	// active, but always clear currentModal (including ALL_ROUTES / TRIP_PLANNER,
@@ -316,7 +341,7 @@
 		) {
 			provider.clearAllPolylines();
 			provider.removeStopMarkers();
-			provider.clearVehicleMarkers();
+			clearVehicleOverlays(provider);
 			if (currentIntervalId) {
 				clearInterval(currentIntervalId);
 				currentIntervalId = null;
@@ -384,7 +409,7 @@
 			mapProvider.clearAllPolylines();
 			mapProvider.removeStopMarkers();
 			mapProvider.cleanupInfoWindow();
-			mapProvider.clearVehicleMarkers();
+			clearVehicleOverlays(mapProvider);
 			clearInterval(currentIntervalId);
 			currentIntervalId = null;
 		}
@@ -426,7 +451,10 @@
 			};
 
 			if (selectedStopData && mapProvider && mapProvider.updatePopupContent) {
-				const arrivalTime = event.detail.predictedArrivalTime || event.detail.scheduledArrivalTime;
+				// PopupContent takes seconds since midnight, not an epoch time.
+				const arrival = event.detail.predictedArrivalTime || event.detail.scheduledArrivalTime;
+				const time = arrival ? msToPlainTime(arrival, regionTz) : null;
+				const arrivalTime = time ? time.hour * 3600 + time.minute * 60 + time.second : null;
 				mapProvider.updatePopupContent(selectedStopData, arrivalTime);
 			}
 		} else {
@@ -690,6 +718,7 @@
 					{handleViewAllRoutes}
 					{clearPolylines}
 					{handleTripPlan}
+					{tripPlanAttempted}
 					{handleStopMarkerSelect}
 					{handleMapStopMarkerSelect}
 					{clearTripItineraries}
@@ -706,7 +735,7 @@
 			     Wrapper stays pointer-events transparent (and shrink-wrapped) so it
 			     cannot steal map pans; the control itself opts back in. -->
 			<div
-				class="relative z-30 mx-2 mt-2 w-fit self-end md:absolute md:top-4 md:right-4 md:mx-0 md:mt-0"
+				class="relative z-30 mx-2 mt-2 w-fit self-end md:absolute md:top-4 md:right-2.5 md:mx-0 md:mt-0"
 			>
 				<FavoritesFloatingControl
 					onStopClick={handleFavoriteStopClick}
@@ -741,7 +770,7 @@
 					<TripPlanModal
 						{mapProvider}
 						showForm={true}
-						hasPlanned={tripPlanAttempted}
+						{tripPlanAttempted}
 						{handleTripPlan}
 						{clearTripItineraries}
 						itineraries={tripItineraries}
@@ -766,12 +795,7 @@
 
 	<SurveyModal bind:open={$showSurveyModal} />
 
-	{#if $showTripOptionsModal}
-		<TripOptionsModal
-			onClose={() => showTripOptionsModal.set(false)}
-			onDone={() => showTripOptionsModal.set(false)}
-		/>
-	{/if}
+	<TripOptionsModal bind:open={$showTripOptionsModal} />
 	<ClearRecentSearchesDialog />
 
 	<MapContainer

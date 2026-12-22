@@ -63,6 +63,9 @@
 		"recents": "Kan Dhiyeenyaa",
 		"clear_all": "Hunda Haqi",
 		"request_failed": "Tajaajila karoorsa imalaa argachuun hin danda'amne. Maaloo irra deebi'ii yaali.",
+		"select_location_from_results": "Bakka imala kee karoorfachuu dura bu’aa barbaacha keessaa filadhu.",
+		"location_selection_failed": "Bakka sana mirkaneessuu hin dandeenye. Maaloo bu’aa barbaacha biraa filadhu.",
+		"no_matches": "Bu’aan hin argamne. Maaloo barbaacha biraa yaali.",
 		"invalid_shared_link": "Liinkiin imala qoodame kun sirrii hin fakkaatu. Imalicha irra deebi'ii karoorfadhu."
 	},
 	"tabs": {
@@ -170,6 +173,7 @@
 		"route_load_failed": "Sarara kana fe'uun hin danda'amne.",
 		"route_shape_failed": "Sarara kana kaartaa irratti agarsiisuun hin danda'amne.",
 		"route_shape_partial": "Kutaa sarara kanaa tokko agarsiisuun hin danda'amne. Kaartaa irraa kutaan tokko hir'achuu danda'a.",
+		"search_failed": "Barbaacha xumuruun hin danda'amne.",
 		"favorite_saved": "Jaalatamootti kaa'ame.",
 		"favorite_removed": "Jaalatamoo keessaa baafame.",
 		"tap_to_retry": "Irra deebi'ii yaaluuf tuqi.",
@@ -285,7 +289,9 @@
 		"available_languages": "Afaanota jiran"
 	},
 	"map": {
-		"find_my_location": "Bakka Koo Barbaadi"
+		"find_my_location": "Bakka Koo Barbaadi",
+		"zoom_in": "Guddisi",
+		"zoom_out": "Xiqqeessi"
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",

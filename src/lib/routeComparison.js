@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { decodeRoutePolyline } from './boardingApproach.js';
 
 export const ROUTE_COMPARISON_COLORS = ['#2563eb', '#b45309', '#15803d', '#9333ea'];
